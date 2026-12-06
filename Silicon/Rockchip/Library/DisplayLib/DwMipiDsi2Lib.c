@@ -441,7 +441,12 @@ static int rockchip_panel_init(struct dw_mipi_dsi2 *dsi2)
 	int ret;
 	struct rockchip_panel_cmds *on_cmds;
 
-	Panel->Prepare(Panel);
+	//
+	// 注意：面板上电/复位不在这里做，而是在 connector_prepare() 里、
+	// dw_mipi_dsi2_pre_enable() 之前调用，以匹配原厂的顺序：
+	//   drm_panel_prepare()  ->  dw_mipi_dsi2_pre_enable()  ->  发 init sequence
+	// （原厂 panel-simple.c + dw-mipi-dsi2-rockchip.c:951-995）
+	//
 
 	data = Panel->InitSequence;
 	len = Panel->InitSequenceLength;
@@ -1329,6 +1334,14 @@ static int dw_mipi_dsi2_connector_prepare(ROCKCHIP_CONNECTOR_PROTOCOL *conn,
 	printf("final DSI-Link bandwidth: %u %a x %d\n",
 	       dsi2->lane_hs_rate, dsi2->c_option ? "Ksps" : "Kbps",
 	       dsi2->slave ? dsi2->lanes * 2 : dsi2->lanes);
+
+	//
+	// 面板上电 + 复位必须在 DSI 起来**之前**（原厂顺序），否则面板可能在
+	// DSI 已出信号的状态下被复位，行为未定义。
+	//
+	if (dsi2->RockchipDsiPanel != NULL && dsi2->RockchipDsiPanel->Prepare != NULL) {
+		dsi2->RockchipDsiPanel->Prepare (dsi2->RockchipDsiPanel);
+	}
 
 	dw_mipi_dsi2_pre_enable(dsi2);
 
