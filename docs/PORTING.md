@@ -63,3 +63,19 @@
 
 > 逐项数量见 `docs/PORTING.md` 的分类表。
 
+
+## 精确工作量（来自 REPORT_rk3588_inventory.md）
+
+| 分类 | 模块数 | 源码行数 | 说明 |
+|---|---:|---:|---|
+| **A**（可原样复用） | 6 | 2,843 | GpioLib、OtpLib、ResetSystemLib、Rk3588CruLib、Rk3588PciSegmentLib、SaradcLib |
+| **B**（需适配） | 11 | 7,886 | AcpiPlatformDxe、FdtPlatformDxe、GmacPlatformDxe、RK3588Dxe、UsbDpPhyDxe、DwcSdhciPlatformLib、MemoryInitPeiLib、Pcie30PhyLib、PlatformLib、Rk3588PciHostBridgeLib、RkSdmmcPlatformLib |
+| **C**（必须重写） | 92 | 12,363 | 23 套板级 RockchipPlatformLib（9,962 行）+ 22 ACPI + 34 DT + 12 Logo + 1 MCU |
+
+要点：
+
+- **SoC 层真正要动的是 11 个 B 类模块（7,886 行）**，A 类只有 6 个；
+- B 类里最重的三个：RK3588Dxe（2,075 行 / 69 个 PCD）、FdtPlatformDxe（1,479 行）、UsbDpPhyDxe（1,253 行）；
+- 板级库每块板 350~570 行，SU30 Pro 属于"再写一套"；
+- 7 个模块真正消费 `gRK3588TokenSpaceGuid`（112 处），全在 B 类。
+
