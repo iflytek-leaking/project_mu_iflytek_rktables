@@ -1,16 +1,23 @@
 # SU30 Pro 外设 → 原厂驱动 → 移植结论
 
-来源：`kernel-rk3588s/arch/arm64/boot/dts/rockchip/rk3588s-tablet-su30pro-v12.dtsi`（1966 行）
-与 `-ssd-v12.dts`（276 行），逐个 compatible 反查原厂内核驱动。
+来源：`rk3588s-tablet-su30pro-v11.dtsi`（1965 行）与 `rk3588s-tablet-su30pro-ssd-v11.dts`，
+逐个 compatible 反查原厂内核驱动。
+
+> **板级版本：v11**（不是 v12）。两版 diff 仅 4 处：`cps8601` 的 `support-irq-wake`、
+> `aw9110.shdn_en` 极性（v11 = `GPIO_ACTIVE_LOW`）、`pwm10` 注释、model/compatible 字符串。
+> 全流程以 v11 为准。
+
+**面板是 NT36532E**（Novatek TDDI，显示 + 触摸一体，宏 `CONFIG_LCM_NT36532E_SU30PRO`）：
+MIPI DSI 传显示、SPI 传触摸，是同一颗芯片的两条通路。
 
 ## 已定位的器件（21 个）
 
 | 器件 | compatible | 原厂驱动 | 子系统 | UEFI 需要？ |
 |---|---|---|---|---|
-| DSI 面板 | `simple-panel-dsi` | `panel-simple.c` | DRM | ✅ 必须（唯一显示） |
+| DSI 面板（NT36532E TDDI） | `simple-panel-dsi` | `panel-simple.c` | DRM | ✅ 必须（唯一显示） |
 | 背光 | `pwm-backlight` | `pwm_bl.c` | backlight | ✅ 必须 |
 | 背光升压 | `ktz8868` | `ktz8868-regulator.c` | regulator | ✅ 必须（是 regulator，不是 backlight） |
-| 触摸 | `novatek,NVT-ts-spi` | `nt36xxx.c` | input | ❌ 交给 OS |
+| 触摸（同一颗 NT36532E） | `novatek,NVT-ts-spi` | `nt36xxx.c` | input | ❌ 交给 OS |
 | RTC | `haoyu,hym8563` | `rtc-hym8563.c` | rtc | ⚠️ 可选 |
 | 按键 | `adc-keys` | `adc-keys.c` | input | ✅ 建议（音量键进 BootManager） |
 | 主充电 | `sgm,sgm41542` | `sgm41542_charger.c` | power | ⚠️ 视供电策略 |
