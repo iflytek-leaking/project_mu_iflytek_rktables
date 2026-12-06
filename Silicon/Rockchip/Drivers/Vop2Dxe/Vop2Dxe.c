@@ -1220,6 +1220,52 @@ Vop2IfConfig (
   CrtcState->DclkCoreDiv = DclkCoreDiv;
   CrtcState->DclkOutDiv  = DclkOutDiv;
 
+  //
+  // 双通道（左右拆半）：置 dual_channel_en / dual_channel_swap，并打开 MIPI 双通道。
+  //
+  // 原厂 rockchip_drm_vop2.c:7451-7473（vop2_setup_dual_channel_if）。
+  // 这段在移植时整段漏掉了 —— MIPI_DUAL_EN_SHIFT / MIPI_DUAL_SWAP_EN_SHIFT
+  // 宏在 Vop2Regs.h:197-198 里定义了却零引用。
+  //
+  // 后果：VOP 会把整帧都送给 MIPI0，dsi1 永远收不到有效像素 → 黑屏。
+  // 本板 OutputFlags 带 ROCKCHIP_OUTPUT_DUAL_CHANNEL_LEFT_RIGHT_MODE。
+  //
+  if (ConnectorState->OutputFlags & ROCKCHIP_OUTPUT_DUAL_CHANNEL_LEFT_RIGHT_MODE) {
+    Vop2MaskWrite (
+      Vop2->BaseAddress,
+      RK3568_VP0_MIPI_CTRL + VPOffset,
+      EN_MASK,
+      MIPI_DUAL_EN_SHIFT,
+      1,
+      FALSE
+      );
+
+    if (ConnectorState->OutputFlags & ROCKCHIP_OUTPUT_DATA_SWAP) {
+      Vop2MaskWrite (
+        Vop2->BaseAddress,
+        RK3568_VP0_MIPI_CTRL + VPOffset,
+        EN_MASK,
+        MIPI_DUAL_SWAP_EN_SHIFT,
+        1,
+        FALSE
+        );
+    }
+
+    //
+    // RK3568_DSP_IF_CTRL bit10 = mipi_dual_en（原厂 rockchip_vop2_reg.c:3574）。
+    //
+    if (OutputIf & VOP_OUTPUT_IF_MIPI1) {
+      Vop2MaskWrite (
+        Vop2->BaseAddress,
+        RK3568_DSP_IF_CTRL,
+        EN_MASK,
+        10,
+        1,
+        FALSE
+        );
+    }
+  }
+
   if (OutputIf & VOP_OUTPUT_IF_MIPI0) {
     if (CrtcState->CrtcID == 2) {
       Val = 0;

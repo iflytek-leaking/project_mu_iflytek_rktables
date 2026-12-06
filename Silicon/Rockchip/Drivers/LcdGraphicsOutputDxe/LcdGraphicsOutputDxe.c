@@ -157,6 +157,25 @@ PrepareDisplays (
     ConnectorState = &DisplayState->ConnectorState;
     CrtcState      = &DisplayState->CrtcState;
 
+    //
+    // OverScan 四个 margin 的初值必须是 100（100 = 无过扫描），
+    // 与 U-Boot rockchip_display.c:2333-2336 一致。
+    //
+    // AllocateZeroPool 之后是 0，而 Vop2PostConfig() 的算法是：
+    //     HSize     = HDisplay * (Left + Right) / 200      -> 0
+    //     HActStart = HTotal - HSyncStart + HDisplay*(100-Left)/200
+    //                                                    -> 再右移半屏
+    // 于是写进去的有效区宽度为 0、起点偏半屏，并且
+    // POST_SCL_CTRL 因为 HDisplay != HSize 而把 scale-down 打开。
+    //
+    // 原厂在 RK3588 上因为 VP 没有 VOP_FEATURE_OVERSCAN 根本不写这组寄存器；
+    // 这里保持写入但用中性值，效果等价。
+    //
+    DisplayState->ConnectorState.OverScan.LeftMargin   = 100;
+    DisplayState->ConnectorState.OverScan.RightMargin  = 100;
+    DisplayState->ConnectorState.OverScan.TopMargin    = 100;
+    DisplayState->ConnectorState.OverScan.BottomMargin = 100;
+
     ConnectorState->Connector = (VOID *)Connector;
     CrtcState->Crtc           = (VOID *)Crtc;
 
@@ -179,8 +198,21 @@ PrepareDisplays (
       goto DiscardState;
     }
 
+    //
+    // 用掩码比较，不能用 ==。
+    //
+    // 双通道 DSI（本板：dsi0 + dsi1，4+4 lane）的 ConnectorState->OutputInterface
+    // 是 MIPI0|MIPI1 两位——因为 Vop2Dxe 需要**两个**分支都跑到才能把两路
+    // DSI 接口都配上（Vop2Dxe.c:1223 的 MIPI0 块和 :1279 的 MIPI1 块）。
+    //
+    // 而 PcdDisplayConnectorsPriority 里是单项（如 {MIPI0, MIPI1}），
+    // 用 == 永远不相等 → Index 走到末尾 → ASSERT(FALSE) + DiscardState，
+    // 最终打印 "No displays found"，面板连初始化都不会开始。
+    //
+    // 语义上：一个连接器的 OutputInterface 只要**包含**该优先级位就算匹配。
+    //
     for (Index = 0; Index < Instance->DisplayStatesCount; Index++) {
-      if (ConnectorsPriority->Order[Index] == ConnectorState->OutputInterface) {
+      if ((ConnectorsPriority->Order[Index] & ConnectorState->OutputInterface) != 0) {
         Instance->DisplayStates[Index] = DisplayState;
         break;
       }
