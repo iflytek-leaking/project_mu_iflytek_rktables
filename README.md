@@ -54,12 +54,19 @@ mu-rk3588/
 `Device/<brand>-<codename>/` 约定，但**不含** `Binaries/`/`PatchedBinaries/`
 （RK3588 没有可利用的厂商预编译 UEFI 驱动）。
 
-## 校验（两个，都不需要编译）
+## 校验（三个，都不需要编译）
 
 ```bash
-python3 tools/check_static.py       # 描述文件引用完整性 + Python 语法
-python3 tools/check_board_pcds.py   # 板级 PCD 是否覆盖 + 宏是否有定义
+./tools/run_checks.sh               # 一次跑完下面三个
 ```
+
+| 脚本 | 检查 |
+|---|---|
+| `check_static.py` | 描述文件引用完整性 + Python 语法 |
+| `check_board_pcds.py` | 板级 PCD 是否覆盖 + 宏是否有定义 + 危险默认值 |
+| `check_dsc_fdf_consistency.py` | 模块是否"DSC 与 FDF 各写一遍"（MU 硬规则） |
+
+当前状态：**0 error / 0 warning**（DSC 与 FDF 各 29 个本地模块，完全对齐）。
 
 第二个是本项目踩坑经验的固化。它检查三件事：
 
