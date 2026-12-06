@@ -16,6 +16,17 @@
   #
   $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/Drivers/AdcKeysDxe/AdcKeysDxe.inf
 
+  #
+  # 背光：KTZ8868（I2C8/0x11）+ PWM6 调光 + BL_EN GPIO1_A1。
+  # 依赖 gRockchipPlatformConfigAppliedProtocolGuid（RK3588Dxe 已应用平台配置）。
+  # I2C8（GPIO1_D6/D7 func9）和 PWM6（GPIO4_C1 func11）的 pinmux 由驱动自己补：
+  # Rk3588PlatformLib::I2cIomux() 没有 bus 8 的 case，DXE 里也没有人配 pwm6m1。
+  # I2C master 用 protocol notify 等 I2cDxe（其 depex 是 TRUE，可能后派发）。
+  # 注意：I2C8 必须出现在 PcdI2cSlaveBuses 里，否则 I2cDxe 不会实例化该总线
+  # （见 PcdsFixedAtBuild.dsc.inc 中 0x11 @ bus 8 的条目）。
+  #
+  $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/Drivers/BacklightDxe/BacklightDxe.inf
+
   # TODO(M2): $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/DeviceTree/Vendor.inf
-  # TODO(M3): 背光 ktz8868 / 面板 DSI 初始化
+  # TODO(M3): 面板 DSI 初始化（NT36532E）
 

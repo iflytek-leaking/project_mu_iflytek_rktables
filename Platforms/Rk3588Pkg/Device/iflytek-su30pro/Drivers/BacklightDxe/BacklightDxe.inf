@@ -1,0 +1,63 @@
+#/** @file
+#
+#  KTZ8868 背光驱动（iFlytek SU30 Pro / RK3588S，板级 v11）。
+#
+#  硬件事实（rk3588s-tablet-su30pro-v11.dtsi）：
+#    - KTZ8868 在 I2C8，地址 0x11
+#    - 调光 PWM6，<&pwm6 0 25000 0>（25000 ns = 40 kHz）
+#    - 背光使能 GPIO1_A1（ACTIVE_HIGH）
+#    - 3.3V 供电使能 GPIO3_PC5（vcc3v3_ktz8868，ACTIVE_HIGH）
+#    - 面板电源 VSP_EN=GPIO0_PC3、VSN_EN=GPIO3_PC6（均 ACTIVE_HIGH）
+#
+#  上电顺序：3.3V → 延时 → KTZ8868 十寄存器序列（0x01 最后）→ VSP/VSN →
+#  PWM 50% → BL_EN。任一 I2C 写失败立即中止，不点背光。
+#
+#  总线号来自 ROCKCHIP_I2C_MASTER_PROTOCOL->Bus（I2cDxe 在同一 handle 上
+#  打的标签），不做设备路径猜测。
+#
+#  depex 只等 RK3588Dxe 的 gRockchipPlatformConfigAppliedProtocolGuid：
+#  I2cDxe 的 depex 是 TRUE，可能在它之后才被派发，所以驱动在入口里注册
+#  gRockchipI2cMasterProtocolGuid 的 protocol notify（与 Rtc8563PlatformDxe
+#  相同做法），在回调里完成初始化。
+#
+#  亮度协议 IFLYTEK_BACKLIGHT_PROTOCOL 的 GUID 目前只定义在
+#  BacklightDxe.h 里（板级私有，尚未进 DEC），因此 [Protocols] 不列它；
+#  需要消费的模块直接 include 该头文件即可。
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+#**/
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = BacklightDxe
+  FILE_GUID                      = 9c4b2e10-6f3a-4d8b-b1c7-2e5a0f9d3c64
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = BacklightDxeEntryPoint
+
+[Sources]
+  BacklightDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/Rockchip/RockchipPkg.dec
+  Silicon/Rockchip/RK3588/RK3588.dec
+
+[LibraryClasses]
+  BaseLib
+  DebugLib
+  GpioLib
+  MemoryAllocationLib
+  PWMLib
+  TimerLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Protocols]
+  gEfiI2cMasterProtocolGuid                      ## CONSUMES
+  gRockchipI2cMasterProtocolGuid                  ## CONSUMES
+  gRockchipPlatformConfigAppliedProtocolGuid      ## CONSUMES
+
+[Depex]
+  gRockchipPlatformConfigAppliedProtocolGuid

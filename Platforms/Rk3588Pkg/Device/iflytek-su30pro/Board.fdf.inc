@@ -13,6 +13,9 @@
   # ADC 按键（SARADC ch1 音量键）→ EFI_SIMPLE_TEXT_INPUT_PROTOCOL → ConsoleIn
   INF $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/Drivers/AdcKeysDxe/AdcKeysDxe.inf
 
+  # 背光（KTZ8868 @ I2C8 + PWM6 + BL_EN）→ IFLYTEK_BACKLIGHT_PROTOCOL
+  INF $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/Drivers/BacklightDxe/BacklightDxe.inf
+
   # TODO(M2): DeviceTree/Vendor.inf —— D5 已定纯 ACPI，暂不引入
   # TODO(M3): 板级 LogoDxe
 

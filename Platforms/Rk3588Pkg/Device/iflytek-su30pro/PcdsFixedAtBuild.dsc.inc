@@ -26,11 +26,14 @@
 
   #
   # I2C 从机声明：默认 { 0x0 } 会枚举出一个地址 0 的假设备。
-  # 本平台 UEFI 只需要 RTC 一个从机（0x51 @ I2C6，需要 runtime 支持）。
+  #   - 0x51 @ I2C6：HYM8563 RTC，需要 runtime 支持
+  #   - 0x11 @ I2C8：KTZ8868 背光升压（BacklightDxe），只在 Boot Services 用
+  # I2cDxe 只初始化本表里出现过的总线；漏掉 bus 8 会导致背光驱动永远等不到
+  # EFI_I2C_MASTER_PROTOCOL（I2cIomux 里的 bus 8 也由 BacklightDxe 自己配）。
   #
-  gRockchipTokenSpaceGuid.PcdI2cSlaveAddresses|{ 0x51 }
-  gRockchipTokenSpaceGuid.PcdI2cSlaveBuses|{ 6 }
-  gRockchipTokenSpaceGuid.PcdI2cSlaveBusesRuntimeSupport|{ TRUE }
+  gRockchipTokenSpaceGuid.PcdI2cSlaveAddresses|{ 0x51, 0x11 }
+  gRockchipTokenSpaceGuid.PcdI2cSlaveBuses|{ 6, 8 }
+  gRockchipTokenSpaceGuid.PcdI2cSlaveBusesRuntimeSupport|{ TRUE, FALSE }
 
   # 显示连接器集合 —— **必须设置**。
   # RK3588Dxe/Display.c 会把本数组 OR 成 PcdDisplayConnectorsMask；
@@ -70,6 +73,7 @@
   gRK3588TokenSpaceGuid.PcdComboPhy2ModeDefault|$(COMBO_PHY_MODE_PCIE)
 
   # 面板分辨率（供 GOP / 启动画面使用）
-  # 3024 x 2016 @ 60Hz，DSC 1.2，slice 756x24
+  # 3024 x 2016 @ **120Hz**（DTS 注释写的 60 是过期注释；按 4532x2184 时序反算得 120.000Hz），
+  # DSC 1.2，slice 756x24
   # 具体 PCD 名称取决于 DisplayLib 的实现，待 M2 确认
 

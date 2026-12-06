@@ -7,7 +7,8 @@
   DEFINE SU30PRO_HAS_SSD = FALSE
 !endif
 
-# 屏幕：3024x2016 @60，DSC 1.2，双通道 DSI（dsi0 + dsi1，各 4 lane）
+# 屏幕：3024x2016 @120Hz（DTS 注释写的 60 不可信，按 htotal 4532 × vtotal 2184 反算），
+#       DSC 1.2，双通道 DSI（dsi0 + dsi1，各 4 lane）
 !ifndef SU30PRO_PANEL_DSI
   DEFINE SU30PRO_PANEL_DSI = TRUE
 !endif
