@@ -46,6 +46,31 @@ def is_external(path: str) -> bool:
     return path.startswith(EXTERNAL)
 
 
+
+
+ASL_INC = re.compile(r'include\s*\(\s*"([^"]+\.asl)"\s*\)')
+
+
+def strip_line_comments(text: str) -> str:
+    out = []
+    for line in text.splitlines():
+        i = line.find("//")
+        out.append(line[:i] if i >= 0 else line)
+    return "\n".join(out)
+
+
+def check_asl_includes(problems):
+    acpi_dir = ROOT / "Silicon/Rockchip/RK3588/AcpiTables"
+    for f in ROOT.rglob("*.asl"):
+        if ".git" in f.parts:
+            continue
+        text = strip_line_comments(f.read_text(errors="ignore"))
+        for name in ASL_INC.findall(text):
+            if (f.parent / name).exists() or (acpi_dir / name).exists():
+                continue
+            problems.append((str(f.relative_to(ROOT)), f"asl include: {name}"))
+
+
 def main() -> int:
     problems = []
     external_refs = set()
@@ -105,6 +130,8 @@ def main() -> int:
     for r in required:
         if not (ROOT / r).exists():
             problems.append(("<structure>", r))
+
+    check_asl_includes(problems)
 
     if problems:
         print(f"\nFAIL: {len(problems)} 个问题")

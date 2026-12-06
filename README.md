@@ -90,7 +90,7 @@ git push -u origin main --tags
 
 | 脚本 | 检查 |
 |---|---|
-| `check_static.py` | 描述文件引用完整性 + Python 语法 |
+| `check_static.py` | 描述文件引用完整性 + Python 语法 + **ASL include 存在性** |
 | `check_board_pcds.py` | 板级 PCD 是否覆盖 + 宏是否有定义 + 危险默认值 |
 | `check_dsc_fdf_consistency.py` | 模块是否"DSC 与 FDF 各写一遍"（MU 硬规则） |
 | `check_libclass.py` | 每个模块需要的 LibraryClass 是否都有映射（首次构建失败榜首） |
