@@ -858,6 +858,14 @@ static void dw_mipi_dsi2_enable(struct dw_mipi_dsi2 *dsi2)
 	u32 mode;
 	int ret;
 
+	//
+	// 原厂 dw-mipi-dsi2-rockchip.c:865：进 video mode 之前先把 BTA 关掉。
+	// tx_option_set() 里是 BTA_EN | EOTP_TX_EN（打开了总线交还），
+	// 但视频模式下主机不该主动把总线让给面板，原厂在 enable 开头清掉。
+	// 移植版漏了这一行。
+	//
+	dsi_update_bits (dsi2, DSI2_DSI_GENERAL_CFG, BTA_EN, 0);
+
 	dw_mipi_dsi2_ipi_set(dsi2);
 
 	if (dsi2->auto_calc_mode) {
