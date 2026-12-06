@@ -30,17 +30,29 @@
   #
   DEFINE RK_SD_ENABLE            = FALSE
 
+  #
+  # D8: 裁掉与本平台无关的外部仓库依赖
+  #   - AMD GOP（edk2-platforms/Drivers/AMD）
+  #   - x64 模拟器（edk2-platforms/Emulator）
+  #
+  DEFINE RK_AMD_GOP_ENABLE       = FALSE
+  DEFINE RK_X86_EMULATOR_ENABLE  = FALSE
+
+  #
+  # 板级宏（对齐 Project Aloha 的 Defines.dsc.inc 约定）
+  #
+!include Rk3588Pkg/Device/iflytek-su30pro/Defines.dsc.inc
+
 !include Silicon/Rockchip/RK3588/RK3588Platform.dsc.inc
 
 [LibraryClasses.common]
   RockchipPlatformLib|Platforms/Rk3588Pkg/Library/Rk3588PlatformLib/RockchipPlatformLib.inf
 
 [PcdsFixedAtBuild.common]
-  # SMBIOS 平台标识
-  gRockchipTokenSpaceGuid.PcdPlatformName|"RK3588 Reference"
-  gRockchipTokenSpaceGuid.PcdPlatformVendorName|"iFlytek"
-  gRockchipTokenSpaceGuid.PcdFamilyName|"RK3588"
-  gRockchipTokenSpaceGuid.PcdDeviceTreeName|"rk3588s-su30pro"
+  #
+  # 板级身份 PCD 由设备包提供（对齐 Project Aloha 的 PcdsFixedAtBuild.dsc.inc 约定）
+  #
+!include Rk3588Pkg/Device/iflytek-su30pro/PcdsFixedAtBuild.dsc.inc
 
   #
   # eMMC：原厂 DTS 只启用 HS200@200MHz，没有 hs400 节点。
@@ -56,6 +68,11 @@
   #
 
 [Components.common]
+  #
+  # 板级组件（当前为空，待 M2 加入 DeviceTree / ACPI）
+  #
+!include Rk3588Pkg/Device/iflytek-su30pro/DXE.dsc.inc
+
   #
   # M0/M1：只到 SEC + 串口，暂不引入 DeviceTree / ACPI。
   #

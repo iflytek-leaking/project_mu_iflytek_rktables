@@ -5,6 +5,7 @@
 [PcdsFixedAtBuild.common]
   gRockchipTokenSpaceGuid.PcdPlatformName|"SU30 Pro"
   gRockchipTokenSpaceGuid.PcdPlatformVendorName|"iFlytek"
+  gRockchipTokenSpaceGuid.PcdFamilyName|"RK3588S"
   gRockchipTokenSpaceGuid.PcdBoardName|"iflytek-su30pro"
   gRockchipTokenSpaceGuid.PcdDeviceTreeName|"rk3588s-su30pro"
 

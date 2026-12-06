@@ -709,7 +709,8 @@ FspiLib|Silicon/Rockchip/Library/FspiLib/FspiLib.inf
 !endif
   }
   FatPkg/EnhancedFatDxe/Fat.inf
-!include Features/Ext4Pkg/Ext4.dsc.inc
+# [D8] Ext4Pkg 来自 edk2-platforms/Features，本平台不需要
+# !include Features/Ext4Pkg/Ext4.dsc.inc
   MdeModulePkg/Universal/Disk/UnicodeCollation/EnglishDxe/EnglishDxe.inf
 
   #
@@ -779,12 +780,14 @@ FspiLib|Silicon/Rockchip/Library/FspiLib/FspiLib.inf
   #
   # Realtek PCIe UNDI Driver
   #
-  Drivers/Realtek/Bus/Pcie/PcieNetworking/RtkUndiDxe.inf
+# [D8] Realtek UNDI 来自 edk2-platforms/Drivers/Realtek，本板无 Realtek 网卡
+#   Drivers/Realtek/Bus/Pcie/PcieNetworking/RtkUndiDxe.inf
 
   #
   # Realtek USB UNDI Driver
   #
-  Drivers/Realtek/Bus/Usb/UsbNetworking/RtkUsbUndiDxe.inf
+# [D8]
+#   Drivers/Realtek/Bus/Usb/UsbNetworking/RtkUsbUndiDxe.inf
 !endif
 
   #

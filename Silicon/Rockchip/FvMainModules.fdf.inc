@@ -193,7 +193,8 @@
   INF MdeModulePkg/Universal/Disk/DiskIoDxe/DiskIoDxe.inf
   INF MdeModulePkg/Universal/Disk/PartitionDxe/PartitionDxe.inf
   INF FatPkg/EnhancedFatDxe/Fat.inf
-!include Features/Ext4Pkg/Ext4.fdf.inc
+# [D8] Ext4Pkg 来自 edk2-platforms/Features，本平台不需要
+# !include Features/Ext4Pkg/Ext4.fdf.inc
   INF MdeModulePkg/Universal/Disk/UnicodeCollation/EnglishDxe/EnglishDxe.inf
 
   #
@@ -215,12 +216,14 @@
   #
   # Realtek PCIe UNDI Driver
   #
-  INF Drivers/Realtek/Bus/Pcie/PcieNetworking/RtkUndiDxe.inf
+  # [D8] Realtek UNDI 移除（本板无 Realtek 网卡）
+  # INF Drivers/Realtek/Bus/Pcie/PcieNetworking/RtkUndiDxe.inf
 
   #
   # Realtek USB UNDI Driver
   #
-  INF Drivers/Realtek/Bus/Usb/UsbNetworking/RtkUsbUndiDxe.inf
+  # [D8]
+  # INF Drivers/Realtek/Bus/Usb/UsbNetworking/RtkUsbUndiDxe.inf
 !endif
 
   #
