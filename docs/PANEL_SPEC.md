@@ -94,6 +94,26 @@
 | 双通道配对 | <BR><BR>DsiPanelRegistrationEventHandler<BR><BR> | 面板 <BR><BR>DsiLanes > 4<BR><BR> 时把另一个 DSI2 实例链成 slave |
 | <BR><BR>PcdDisplayConnectors<BR><BR> | 板级 PCD | 必须含 <BR><BR>MIPI0 | MIPI1<BR><BR>，否则 mask=0 连 master 都不会注册 |
 
+### DSC 通路（已核实完整）
+
+| 环节 | 位置 | 结论 |
+|---|---|---|
+| 面板提供 DSC 参数 | `Panel->DscEnable / SliceWidth / VersionMajor<BR><BR> | <BR><BR>Su30ProPanelDxe<BR><BR> 填 |
+| DSI 侧收集到 CRTC 状态 | <BR><BR>dw_mipi_dsi2_connector_init()<BR><BR> 填 <BR><BR>cstate->dsc_sink_cap<BR><BR> + PPS | <BR><BR>DwMipiDsi2Lib.c:1033-1041<BR><BR> |
+| **VOP2 DSC 硬件编程** | <BR><BR>Vop2Dxe.c:2190+<BR><BR>（PPS 逐字写、linebuf 裁剪） | **已实现，不是桩** |
+| slice 计算 | <BR><BR>dsc_slice_num = HDisplay / slice_width / K<BR><BR> | 本板：3024/756/2 = **2 slice/链路**，与报告一致 |
+| 像素时钟 | <BR><BR>dsc_cds_clk_rate / 2<BR><BR> | 与原厂同式 |
+
+### 关屏路径（已核实等价）
+
+| 函数 | 原厂 | EDK2 |
+|---|---|---|
+| <BR><BR>disable<BR><BR> | IPI_PIX_PKT_CFG=0 → set_cmd_mode → 递归 slave | **完全一致** |
+| <BR><BR>post_disable<BR><BR> | irq 关 → PWR_UP=RESET → phy power_off → pm_runtime_put → 递归 slave | 保留 PWR_UP/phy/递归，**省掉两个 Linux 专有项**（irq_enable、pm_runtime） |
+
+> 注：EDK2 的 <BR><BR>ROCKCHIP_DSI_PANEL_PROTOCOL<BR><BR> 只有 <BR><BR>Prepare<BR><BR> 没有 <BR><BR>Unprepare<BR><BR>，
+> 所以 VSP/VSN 在固件里**永不下电**。对固件来说这是合理的（交给 OS 时不闪屏）。
+
 **原厂顺序 vs EDK2（修正前）**：
 
 <BR><BR><BR>
