@@ -82,7 +82,27 @@
 | MIPI DCPHY0 / 1 | 0xFEDA0000 / 0xFEDB0000 |
 | DCPHY GRF0 / 1 | 0xFD5E8000 / 0xFD5EC000 |
 
-## 6. 已知风险
+## 6. EDK2 集成点（已核实）
+
+面板协议由 `Su30ProPanelDxe<BR><BR> 安装，`DwMipiDsi2Lib<BR><BR> 的
+`DsiPanelRegistrationEventHandler<BR><BR> 按 <BR><BR>dsi2->id == DsiPanel->DsiId<BR><BR> 匹配后消费。
+
+| 集成点 | 位置 | 结论 |
+|---|---|---|
+| `Prepare()<BR><BR> 调用时机 | <BR><BR>dw_mipi_dsi2_connector_prepare()<BR><BR>，<BR><BR>pre_enable()<BR><BR> 之前 | **已修正**：原本在 <BR><BR>rockchip_panel_init()<BR><BR> 里（DSI 起来之后），与原厂顺序相反 |
+| init sequence 下发 | <BR><BR>rockchip_panel_init()<BR><BR> → <BR><BR>rockchip_panel_send_dsi_cmds()<BR><BR> | **自动覆盖两路**：<BR><BR>dw_mipi_dsi2_transfer()<BR><BR> 在 <BR><BR>dsi2->slave<BR><BR> 存在时会递归转发（<BR><BR>DwMipiDsi2Lib.c:674-675<BR><BR>），不需要手动发两遍 |
+| 双通道配对 | <BR><BR>DsiPanelRegistrationEventHandler<BR><BR> | 面板 <BR><BR>DsiLanes > 4<BR><BR> 时把另一个 DSI2 实例链成 slave |
+| <BR><BR>PcdDisplayConnectors<BR><BR> | 板级 PCD | 必须含 <BR><BR>MIPI0 | MIPI1<BR><BR>，否则 mask=0 连 master 都不会注册 |
+
+**原厂顺序 vs EDK2（修正前）**：
+
+<BR><BR><BR>
+原厂: drm_panel_prepare()      → dw_mipi_dsi2_pre_enable() → 发 init sequence
+EDK2(改前): dw_mipi_dsi2_pre_enable() → 发 init sequence + Prepare()（顺序颠倒）
+EDK2(改后): Prepare() → dw_mipi_dsi2_pre_enable() → 发 init sequence   ✅
+<BR><BR><BR>
+
+## 7. 已知风险
 
 | 风险 | 说明 |
 |---|---|
