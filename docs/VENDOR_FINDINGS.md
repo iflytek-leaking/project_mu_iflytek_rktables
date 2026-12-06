@@ -93,8 +93,11 @@ EDK2 现状：100 ms + 1 s 轮询，缺少重试。
 VOP2 (VP2) → DSC0 + DSC1（各压一半）→ DSI2 双控制器（dsi0 + dsi1，4+4 lane，1.2 Gbps/lane）→ NT36532E TDDI
 ```
 
-四路模拟电源 **VSP0/VSN0/VSP1/VSN1** 由**两颗 KTZ8868** 提供（I2C7@0x11 / I2C8@0x11，**同地址**）；
+四路模拟电源 **VSP0/VSN0/VSP1/VSN1** 由 KTZ8868 提供；
 背光由 **PWM6 → KTZ8868 内置 LED 驱动**调光。
+
+> **更正**：DTS 里有两个 `ktz8868` 节点，但 **I2C7@0x11 那颗是 DUMMY 芯片，完全不用管**；
+> 真正要初始化的只有 **I2C8@0x11**。这是从驱动行为确认的，不是从 DTS 推断的。
 
 ### 寄存器基址（可直接抄）
 
@@ -114,14 +117,15 @@ VOP2 (VP2) → DSC0 + DSC1（各压一半）→ DSI2 双控制器（dsi0 + dsi1�
 
 | # | 阶段 | 动作 |
 |---|---|---|
-| 1 | 供电 | I2C7/I2C8 各初始化 KTZ8868@0x11：`0x0C=32,0x0D=28,0x0E=28,0x09=99,0x02=BB,0x03=8D,0x08=3F,0x11=77,0x15=58,0x01=01` |
-| 2 | 面板电源 | VSP_EN=1、VSN_EN=1（建议加 1–5ms 间隔） |
-| 3 | 面板复位 | `msleep(15) → RESET=1 → 5ms → 0 → 1ms → 1 → 1ms → 0 → 10ms` |
-| 4 | DCPHY ×2 | bias(0x3243) → PLL(1.2GHz) → lane timing → PLL lock → lane enable → reset deassert → 100us |
-| 5 | DSI2 ×2 | 软复位 → PWR_UP=RESET → MANUAL_MODE=0 → PHY_MODE/CLK → VCID → DCPHY power_on → CONTINUOUS_CLK → POWER_UP → COMMAND_MODE |
-| 6 | 面板初始化 | 逐条发 `panel-init-sequence`（v11.dtsi:404-866，**第一条是 89 字节 PPS**）；末两条 `05 67 01 11`(sleep out,103ms)、`05 00 01 29`(display on) |
-| 7 | VOP2 | VP2 时序 + `dual_channel_en=1` + 两个 DSC（各写 128B PPS）+ ESMART1 图层 + `cfg_done` + `standby=0` |
-| 8 | 视频+背光 | DSI2 `AUTOCALC` 训练 → `VIDEO_MODE`(burst) → PWM6 使能 → `BL_EN=1` |
+| 1 | 供电 | `GPIO3_PC5=1`（vcc3v3_ktz8868）→ **等 ≥10ms** → I2C8@0x11 写 KTZ8868 十条寄存器 `0x0C=32,0x0D=28,0x0E=28,0x09=99,0x02=BB,0x03=8D,0x08=3F,0x11=77,0x15=58,0x01=01`，**`0x01=0x01` 必须最后写** |
+| 2 | 面板电源 | VSP_EN(`gpio0_PC3`) → VSN_EN(`gpio3_PC6`) 拉高。**i2c7 那颗 DUMMY 完全不用管** |
+| 3 | 面板复位 | 15ms → RESET(`gpio3_PB4`)=1 → 5ms → 0 → 1ms → 1 → 1ms → 0 → 10ms（驱动里硬编码 15ms，不是 DTS 的 10ms） |
+| 4 | **面板 enable** | `gpio3_PC2` **必须由 UEFI 自己拉高并保持** —— 该配置下 Linux 从不驱动这个 enable-gpio，**最容易踩的坑** |
+| 5 | DCPHY ×2 | bias = **`0x3243`**（SU30PRO 专用值）→ PLL 1.2GHz → lane timing → lock → 4 lane enable → 复位释放 → 100us。1200Mbps < 1500 故**不置 HSTX_CLK_SEL、不写 DESKEW** |
+| 6 | DSI2 ×2 | 软复位 → PWR_UP=RESET → `MANUAL_MODE_CFG=0` → PHY 配置 → PWR_UP → COMMAND_MODE。因 DTS 有 `auto-calculation-mode`，**IPI 时序寄存器(0x0304~0x033c)与 PHY ratio 换算可整套省略**，改跑 AUTOCALC 训练 |
+| 7 | 面板初始化 | init sequence 发到**两路** CRI FIFO（首条 89 字节 PPS；末两条 sleep-out 103ms + display-on） |
+| 8 | VOP2 | VP2 时序 + `dual_channel_en=1` + **DSC0/DSC1 各写 128B PPS**（slice 756×24、k=2 → 每链路 2 slice）+ ESMART1 图层 + `cfg_done` + 最后 `standby=0` |
+| 9 | 视频+背光 | DSI2 `VIDEO_MODE`(burst) → PWM6 **40 kHz，duty = level×25000/255** → `BL_EN(gpio1_A1)` **最后**拉高 |
 
 ### 可以省略
 
