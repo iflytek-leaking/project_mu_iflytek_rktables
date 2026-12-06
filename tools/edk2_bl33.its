@@ -1,0 +1,51 @@
+/dts-v1/;
+
+/*
+ * EDK2/MU BL33 打包为 FIT，供 U-Boot 的 boot_fit 加载。
+ *
+ * 约束（见 docs/BL33_HANDOFF.md）：
+ *   - boot_fit 会把 kernel 节点强制搬到 kernel_addr_r = 0x00400000
+ *   - 因此这里的 load/entry 必须与 Rk3588Pkg 的 PcdFvBaseAddress 一致
+ */
+
+/ {
+    description = "Rk3588Pkg BL33 (Project Mu) for RK3588 / SU30 Pro";
+    #address-cells = <1>;
+
+    images {
+        edk2 {
+            description = "UEFI BL33 (Project Mu)";
+            data = /incbin/("BL33_AP_UEFI.Fv");
+            type = "kernel";
+            arch = "arm64";
+            os = "linux";
+            compression = "none";
+            load = <0x00400000>;
+            entry = <0x00400000>;
+            hash {
+                algo = "sha256";
+            };
+        };
+
+        fdt {
+            description = "SU30 Pro device tree";
+            data = /incbin/("rk3588s-su30pro.dtb");
+            type = "flat_dt";
+            arch = "arm64";
+            compression = "none";
+            hash {
+                algo = "sha256";
+            };
+        };
+    };
+
+    configurations {
+        default = "conf";
+        conf {
+            description = "Rk3588Pkg";
+            kernel = "edk2";
+            fdt = "fdt";
+        };
+    };
+};
+
