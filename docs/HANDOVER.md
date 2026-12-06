@@ -148,6 +148,7 @@ tools/make_fit.sh FV DTB   # 打 FIT + 打印部署命令
 | 原厂 BL31 | 我们没换 BL31。若它不支持 SCMI voltage domain，`CPU clock preset=MAX` 可能有问题（见 PCD 审计表 5） |
 | 面板上电顺序 | Linux 是四路同时上电，是否满足 datasheet 未知 |
 | 显示未点亮 | 双通道代码已恢复但未验证 |
+| **EDK2 移植新增的校验** | 移植版加了原厂没有的检查，可能**误拒合法硬件**。已发现一例：<BR><BR>VOP_PIXEL_CLOCK_MAX=600000<BR><BR> 拿"像素时钟"比"输出 dclk 上限"，本板 1.19 GHz 会被判为不支持（已修）。同类风险还需留意 |
 | 无 TPM | Win11 需绕过；`sc8551` 也不能碰 |
 
 ## 11. 文档索引
