@@ -135,11 +135,28 @@ VOP2 (VP2) → DSC0 + DSC1（各压一半）→ DSI2 双控制器（dsi0 + dsi1�
 DRM 框架（atomic/connector/vblank/fbdev/debugfs）、IOMMU、gamma/HDR/BCSH/dither/CSC、
 AFBC、缩放、writeback、PSR、VRR、TE 中断、panel sysfs。
 
-### 三个必须先验证的点
+### 三个悬念的核查结果
 
-1. **PPS 结构体字段顺序**（报告里的偏移是反推的）——最好从 Linux 运行时抓 VOP2 DSC 的 PPS0..PPS31 寄存器原值
-2. **`target_bits_per_pixel_x16` 的真实值**（"10bit_3x75" 的命名与 `pps_4 & 0x3` 读法可能不一致）——错了会花屏/黑屏
-3. **四路 VSP/VSN 的真实上电顺序**（Linux 是同时上电，未必满足面板 datasheet）
+| # | 悬念 | 结论 |
+|---|---|---|
+| 1 | PPS 结构体字段顺序 | ✅ **已解决**：原厂内核 `include/drm/drm_dsc.h` 与 EDK2 `Silicon/Rockchip/Include/Library/drm_dsc.h` 的 `drm_dsc_picture_parameter_set` **45 个字段、顺序完全一致**（脚本逐字段比对）。EDK2 那份就是从同一份内核代码抄来的 |
+| 2 | `target_bits_per_pixel_x16` 真实值 | ✅ **已解决**：解析 DTS 的 PPS 得 `bps_x16 = ((pps_4 & 3) << 8) \| bits_per_pixel_low = ((0x30 & 3) << 8) \| 0x80 = 128`（8.0 bpp）。而 EDK2 原本就硬编码 `8 << 4 = 128` —— **数值一致** |
+| 3 | 四路 VSP/VSN 上电顺序 | ⚠️ **未解决**：Linux 是同时上电，无法静态判定是否满足面板 datasheet，只能真机试 |
+
+### PPS 实测解码（供 EDK2 复刻）
+
+| 字段 | 值 |
+|---|---|
+| `dsc_version` | 0x12 → **DSC 1.2** |
+| `bits_per_component` | 0xA → **10 bpc** |
+| `linebuf_depth` | 0xB |
+| `pic_width` / `pic_height` | 3024 / 2016 |
+| `slice_width` / `slice_height` | 756 / 24 |
+| `target_bits_per_pixel_x16` | **128**（8.0 bpp） |
+| 包长 | 首条 `0x0A` 命令，payload **89 字节**，delay 2 ms |
+
+> 注意：该结构体里 `pic_height` 在 `pic_width` 之前、`slice_height` 在 `slice_width` 之前（顺序特殊），
+> 但数值与 DTS 的 `slice-width=756 / slice-height=24` 一致，**没有转置问题**。
 
 ### 最小可视路径
 
@@ -164,6 +181,7 @@ EDK2 侧的双通道逻辑被 `#if 0` 掉了（`DwMipiDsi2Lib.c:996`），恢复
 | 4 | **修正 WiFi poweren**：GPIO1_PD7 → **GPIO0_C7** | 同上 | storage §6 |
 | 5 | **eMMC ATCTRL**（`0x540 = 0x001D0000`）+ **DLL 超时 0.5ms → 500ms** | `Silicon/Rockchip/Drivers/DwcSdhciDxe/` | storage §2 |
 | 6 | **ComboPhy force_det_out**（`(0x19<<2) bit5`） | `Silicon/Rockchip/RK3588/Drivers/RK3588Dxe/ComboPhy.c` | storage §8；vendor combphy:146-150 |
+| 7 | **恢复双通道 DSI**：用 EDK2 实例链接替换 U-Boot 的 `uclass_get_device_by_name` | `Silicon/Rockchip/Library/DisplayLib/DwMipiDsi2Lib.c` | display 报告 §2/§9；D5 |
 
 ### 明确**没有**做的事
 
