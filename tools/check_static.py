@@ -59,7 +59,14 @@ def main() -> int:
                     external_refs.add(ref)
                     continue
                 checked += 1
-                if not (ROOT / ref).exists():
+                # 模拟 PACKAGES_PATH：仓库根之外，Platforms/ 与 Silicon/* 也是搜索根
+                roots = [
+                    ROOT,
+                    ROOT / "Platforms",
+                    ROOT / "Silicon" / "Rockchip",
+                    ROOT / "Silicon" / "Rockchip" / "RK3588",
+                ]
+                if not any((r / ref).exists() for r in roots):
                     problems.append((str(f.relative_to(ROOT)), ref))
 
     # Python 语法
