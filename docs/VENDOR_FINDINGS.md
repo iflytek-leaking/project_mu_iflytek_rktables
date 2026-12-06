@@ -151,3 +151,29 @@ AFBC、缩放、writeback、PSR、VRR、TE 中断、panel sysfs。
 原厂 `dw-mipi-dsi2-rockchip.c`（2065 行）的 `dsc_enable / slice_width / version_major` 等字段
 与 EDK2 的 `ROCKCHIP_DSI_PANEL_PROTOCOL` **一一对应**——协议结构就是从这份驱动抽出来的。
 EDK2 侧的双通道逻辑被 `#if 0` 掉了（`DwMipiDsi2Lib.c:996`），恢复它是 M3 的核心工作。
+
+---
+
+## 五、已实施（Round 2）
+
+| # | 改动 | 文件 | 依据 |
+|---|---|---|---|
+| 1 | **删除 SD 驱动**（`RK_SD_ENABLE=FALSE`，RkSdmmcDxe/DwMmcHcDxe 都不进 FV） | `Platforms/Rk3588Pkg/Rk3588Pkg.dsc` | D10；storage §0 |
+| 2 | **关闭 HS400**（`PcdDwcSdhciDisableHs400=TRUE`） | 同上 | storage §2（原厂只启用 HS200） |
+| 3 | **补 PCIe seg3**（SSD）：PERST=GPIO1_A7，rail=GPIO3_C3 | `Platforms/Rk3588Pkg/Library/Rk3588PlatformLib/RockchipPlatformLib.c` | storage §5 |
+| 4 | **修正 WiFi poweren**：GPIO1_PD7 → **GPIO0_C7** | 同上 | storage §6 |
+| 5 | **eMMC ATCTRL**（`0x540 = 0x001D0000`）+ **DLL 超时 0.5ms → 500ms** | `Silicon/Rockchip/Drivers/DwcSdhciDxe/` | storage §2 |
+| 6 | **ComboPhy force_det_out**（`(0x19<<2) bit5`） | `Silicon/Rockchip/RK3588/Drivers/RK3588Dxe/ComboPhy.c` | storage §8；vendor combphy:146-150 |
+
+### 明确**没有**做的事
+
+- ❌ 没有写任何充电芯片寄存器（D9 安全红线）
+- ❌ 没有改 STRBIN tapnum（0x3 vs 0x4）—— 缺 datasheet，改了可能反而破坏 eMMC，留 TODO
+- ❌ 没有动显示链路（M3）
+- ❌ 没有编译（用户要求；本机也缺 mono）
+
+### 待验证
+
+以上 6 项都是「照抄原厂数值」，但**都没有编译验证**。
+下次在 x86_64/装了 mono 的主机上，先跑 `tools/check_static.py`，再 `stuart_build`。
+
