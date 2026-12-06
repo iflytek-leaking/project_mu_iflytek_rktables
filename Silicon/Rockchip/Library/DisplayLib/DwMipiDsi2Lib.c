@@ -172,7 +172,12 @@
 #define DSI2_INT_FORCE_CRI		0x0468
 #define DSI2_MAX_REGISGER		DSI2_INT_FORCE_CRI
 
-#define CMD_PKT_STATUS_TIMEOUT_US	1000
+//
+// 原厂 dw-mipi-dsi2-rockchip.c:177 是 20000us。这里原本是 1000us（曾随 U-Boot
+// 的 dw_mipi_dsi2.c:166 一并继承过来）。本板 429 条初始化命令且带 LPM，
+// 1ms 很容易在第一条就超时，整条序列夭折。对齐原厂。
+//
+#define CMD_PKT_STATUS_TIMEOUT_US	20000
 #define MODE_STATUS_TIMEOUT_US		20000
 #define SYS_CLK				351000000LL
 #define PSEC_PER_SEC			1000000000000LL
@@ -996,7 +1001,32 @@ static int dw_mipi_dsi2_connector_init(ROCKCHIP_CONNECTOR_PROTOCOL *conn, DISPLA
 	CRTC_STATE *cstate = &state->CrtcState;
 	struct dw_mipi_dsi2 *dsi2 = DW_MIPI_DSI2_FROM_CONNECTOR_PROTOCOL(conn);
 
-	conn_state->OutputMode = ROCKCHIP_OUT_MODE_P888;
+	//
+	// 原厂 dw-mipi-dsi2-rockchip.c:1009-1029 按面板像素格式决定输出模式：
+	// RGB101010 -> AAAA，RGB888 -> P888，RGB666 -> P666，RGB565 -> P565。
+	// 移植版原本硬编码 P888，本板是 10bpc 面板，会丢掉 2bit 色深。
+	//
+	switch (dsi2->format) {
+	case MIPI_DSI_FMT_RGB101010:
+		conn_state->OutputMode = ROCKCHIP_OUT_MODE_AAAA;
+		conn_state->BPC        = 10;
+		break;
+	case MIPI_DSI_FMT_RGB666:
+	case MIPI_DSI_FMT_RGB666_PACKED:
+		conn_state->OutputMode = ROCKCHIP_OUT_MODE_P666;
+		conn_state->BPC        = 6;
+		break;
+	case MIPI_DSI_FMT_RGB565:
+		conn_state->OutputMode = ROCKCHIP_OUT_MODE_P565;
+		conn_state->BPC        = 6;
+		break;
+	case MIPI_DSI_FMT_RGB888:
+	default:
+		conn_state->OutputMode = ROCKCHIP_OUT_MODE_P888;
+		conn_state->BPC        = 8;
+		break;
+	}
+
 	conn_state->ColorSpace = V4L2_COLORSPACE_DEFAULT;
 	conn_state->OutputInterface |= dsi2->output_if;
 
@@ -1358,6 +1388,17 @@ static int dw_mipi_dsi2_connector_prepare(ROCKCHIP_CONNECTOR_PROTOCOL *conn,
 
 	dw_mipi_dsi2_pre_enable(dsi2);
 
+	//
+	// 初始化序列必须在 pre_enable() **之后**、enable() **之前**下发。
+	// 原厂 dw-mipi-dsi2-rockchip.c:976-986：
+	//     drm_panel_prepare()  ->  pre_enable()  ->  drm_panel_xfer()  ->  enable()
+	//
+	// 之前把它放在 enable() 之后（已进入 video mode），而本板命令带
+	// MIPI_DSI_MODE_LPM，video mode 下 LPDT 只能插在 BLLP 间隙，
+	// 会导致 PPS 延迟或直接失败。
+	//
+	rockchip_panel_init(dsi2);
+
 	return 0;
 }
 
@@ -1375,8 +1416,6 @@ static int dw_mipi_dsi2_connector_enable(ROCKCHIP_CONNECTOR_PROTOCOL *conn,
 	struct dw_mipi_dsi2 *dsi2 = DW_MIPI_DSI2_FROM_CONNECTOR_PROTOCOL(conn);
 
 	dw_mipi_dsi2_enable(dsi2);
-
-	rockchip_panel_init(dsi2);
 
 	return 0;
 }
