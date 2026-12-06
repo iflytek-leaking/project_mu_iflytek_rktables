@@ -53,6 +53,18 @@ Debug 构建会直接挂住。本文件记录对 B 类的系统排查。
 > （<BR><BR>PcdComboPhy*ModeDefault = 0<BR><BR>）——这正是前面 PCD 审计抓到的第 2 个静默失败。
 > 两处审计互相印证。
 
+## USB / DWC3 审计结果（无 B 类问题）
+
+| 检查点 | 结论 |
+|---|---|
+| <BR><BR>UsbHcdInitDxe<BR><BR> / <BR><BR>UsbDpPhyDxe<BR><BR> 的 ASSERT | **一个都没有** |
+| <BR><BR>PcdUsbDpPhy0Supported<BR><BR> 门控 | <BR><BR>UsbDpPhyDxe.c:1236<BR><BR>；我们已设 TRUE ✅ |
+| <BR><BR>PcdUsbDpPhy0Usb3State<BR><BR> | 动态 PCD，默认 <BR><BR>USBDP_PHY_USB3_STATE_ENABLED = 1<BR><BR>（<BR><BR>RK3588Base.dsc.inc:47-48,401<BR><BR>），继承即可 |
+| <BR><BR>PcdDp0LaneMux<BR><BR> | 透传给 <BR><BR>UsbDpPhySetup()<BR><BR>；我们设 <BR><BR>{0x2,0x3}<BR><BR> |
+
+**三个条件同时满足**（Supported + Usb3State + LaneMux），USBDP PHY 才会真正起来 ——
+又是一个"多个默认值为关、必须全部显式打开"的例子。
+
 ## 未覆盖
 
 - <BR><BR>RK3588Dxe/Display.c<BR><BR> 的 20 个断言只抽查了与模式相关的部分
