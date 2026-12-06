@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""检查 .inf 里 [Sources]/[Binaries] 列出的文件是否存在（静态，不需要编译）。
+"""检查 .inf 的完整性（静态，不需要编译）。
 
-这是首次构建最常见的失败之一：INF 里写了一个不存在的源文件，
-构建器直到编译该模块时才报错（"No such file or directory"），
-而一个有 30+ 模块的平台要跑很久才会撞上。
+三项：
+  A. [Sources]/[Binaries] 列出的文件是否存在
+  B. [Defines] 是否有 BASE_NAME / FILE_GUID / MODULE_TYPE
+  C. FILE_GUID 有没有重复
+
+这三类都是首次构建会直接失败的，而且一个有 70 个 .inf 的树要跑很久才撞上。
 
 用法：
   python3 tools/check_inf_sources.py [--root .]
@@ -20,17 +23,16 @@ MACROS = {
 }
 LOCAL_PREFIXES = ("Platforms/", "Silicon/Rockchip/")
 SECTION_RE = re.compile(r"^\[([^\]]+)\]", re.M)
-# [Sources] 里的条目就是路径；[Binaries] 形如  TYPE|path
 BIN_RE = re.compile(r"^\s*[A-Za-z]+\s*\|\s*(.+?)\s*$")
 
 
-def expand(s: str) -> str:
+def expand(s):
     for k, v in MACROS.items():
         s = s.replace(k, v)
     return s
 
 
-def strip_comments(text: str) -> str:
+def strip_comments(text):
     out = []
     for line in text.splitlines():
         i = line.find("#")
@@ -38,8 +40,16 @@ def strip_comments(text: str) -> str:
     return "\n".join(out)
 
 
-def entries(inf_text: str):
-    """产出 (section, 相对路径)。"""
+def local_infs(root):
+    for inf in sorted(root.rglob("*.inf")):
+        if ".git" in inf.parts:
+            continue
+        rel = inf.relative_to(root).as_posix()
+        if rel.startswith(LOCAL_PREFIXES):
+            yield inf, rel
+
+
+def entries(inf_text):
     pos = [(m.start(), m.group(1)) for m in SECTION_RE.finditer(inf_text)]
     for i, (p, name) in enumerate(pos):
         end = pos[i + 1][0] if i + 1 < len(pos) else len(inf_text)
@@ -48,9 +58,7 @@ def entries(inf_text: str):
         if low.startswith("sources"):
             for line in body.splitlines():
                 s = line.strip()
-                if not s or s.startswith("!") or s.startswith("["):
-                    continue
-                if s.startswith("<"):
+                if not s or s.startswith("!") or s.startswith("[") or s.startswith("<"):
                     continue
                 yield name, s
         elif low.startswith("binaries"):
@@ -60,7 +68,7 @@ def entries(inf_text: str):
                     yield name, m.group(1)
 
 
-def main() -> int:
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent))
     args = ap.parse_args()
@@ -68,35 +76,58 @@ def main() -> int:
 
     checked = 0
     missing = []
-    for inf in sorted(root.rglob("*.inf")):
-        if ".git" in inf.parts:
-            continue
-        rel = inf.relative_to(root).as_posix()
-        if not rel.startswith(LOCAL_PREFIXES):
-            continue  # 只看本地模块，上游 .inf 不动
+    bad_defines = []
+    guids = {}
+    infs = list(local_infs(root))
+
+    for inf, rel in infs:
         text = strip_comments(expand(inf.read_text(errors="ignore")))
+
         for section, ref in entries(text):
-            if "$(" in ref:            # 未展开的宏，跳过
+            if "$(" in ref:
                 continue
             checked += 1
-            # edk2 的 [Sources] 通常相对 .inf 所在目录，但也允许仓库根相对路径
-            # （上游 ROCK5B/AcpiTables.inf 就用 $(RK_COMMON_ACPI_DIR)/xxx.aslc 这种形式）
-            candidates = [(inf.parent / ref).resolve(), (root / ref).resolve()]
-            if not any(c.exists() for c in candidates):
+            # [Sources] 通常相对 .inf 目录，也允许仓库根相对（上游 ROCK5B 就是后者）
+            if not ((inf.parent / ref).resolve().exists() or (root / ref).resolve().exists()):
                 missing.append((rel, section, ref))
 
-    print(f"root: {root}")
-    print(f"本地 .inf: {len([p for p in root.rglob('*.inf') if '.git' not in p.parts and p.relative_to(root).as_posix().startswith(LOCAL_PREFIXES)])}")
-    print(f"检查条目: {checked}")
+        m = re.search(r"\[Defines\](.*?)(?=\n\[|\Z)", text, re.S)
+        body = m.group(1) if m else ""
+        for field in ("BASE_NAME", "FILE_GUID", "MODULE_TYPE"):
+            if not re.search(r"^\s*" + field + r"\s*=", body, re.M):
+                bad_defines.append((rel, field))
+        g = re.search(r"^\s*FILE_GUID\s*=\s*([0-9a-fA-F-]{36})", body, re.M)
+        # 库（有 LIBRARY_CLASS）是链接进模块的，不会作为独立文件进 FV，
+        # 因此库之间 GUID 重复不构成构建错误（上游 RK806.inf / SpiLib.inf 就是一例）。
+        is_lib = re.search(r"^\s*LIBRARY_CLASS\s*=", body, re.M) is not None
+        if g and not is_lib:
+            guids.setdefault(g.group(1).lower(), []).append(rel)
+
+    dup = {k: v for k, v in guids.items() if len(v) > 1}
+
+    print("root: " + str(root))
+    print("本地 .inf: %d" % len(infs))
+    print("检查条目: %d" % checked)
 
     if missing:
-        print(f"\n[ERROR] {len(missing)} 个条目指向不存在的文件：")
-        for inf, sec, ref in missing:
-            print(f"  - {inf}  [{sec}]  {ref}")
-        print(f"\nFAIL: {len(missing)} 个缺失")
+        print("\n[ERROR] %d 个条目指向不存在的文件：" % len(missing))
+        for rel, sec, ref in missing:
+            print("  - %s  [%s]  %s" % (rel, sec, ref))
+    if bad_defines:
+        print("\n[ERROR] %d 处 [Defines] 缺字段：" % len(bad_defines))
+        for rel, field in bad_defines:
+            print("  - %s: 缺 %s" % (rel, field))
+    if dup:
+        print("\n[ERROR] %d 个重复 FILE_GUID：" % len(dup))
+        for g, files in dup.items():
+            print("  - %s: %s" % (g, ", ".join(files)))
+
+    if missing or bad_defines or dup:
+        print("\nFAIL: %d 缺失 / %d 缺字段 / %d 重复 GUID"
+              % (len(missing), len(bad_defines), len(dup)))
         return 1
 
-    print("\nOK: [Sources]/[Binaries] 里的本地文件全部存在")
+    print("\nOK: 源文件存在、[Defines] 完整、FILE_GUID 无重复")
     return 0
 
 
