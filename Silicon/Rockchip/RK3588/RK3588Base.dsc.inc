@@ -83,6 +83,16 @@
 !ifndef RK_860X_REGULATOR_ENABLE
   DEFINE RK_860X_REGULATOR_ENABLE   = TRUE
 !endif
+!ifndef RK_FDT_ENABLE
+  #
+  # 设备树支持（FdtPlatformDxe）。默认关闭：
+  #   - 它 #include <dt-bindings/...>，依赖 devicetree/mainline/upstream 子模块
+  #   - 本平台按 D5 走纯 ACPI，不需要 FDT
+  # 需要 Linux DT 模式时改成 TRUE 并补齐子模块。
+  #
+  DEFINE RK_FDT_ENABLE              = FALSE
+!endif
+
 !ifndef RK_SD_ENABLE
   DEFINE RK_SD_ENABLE               = TRUE
 !endif
@@ -449,4 +459,6 @@
   #
   # Device Tree Support
   #
+!if $(RK_FDT_ENABLE) == TRUE
   Silicon/Rockchip/RK3588/Drivers/FdtPlatformDxe/FdtPlatformDxe.inf
+!endif

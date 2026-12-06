@@ -142,7 +142,9 @@ READ_LOCK_STATUS   = TRUE
   #
   # Device Tree Support
   #
+!if $(RK_FDT_ENABLE) == TRUE
   INF Silicon/Rockchip/RK3588/Drivers/FdtPlatformDxe/FdtPlatformDxe.inf
+!endif
 
   #
   # Custom platform components
