@@ -42,6 +42,12 @@
   #
   # SU30 Pro 只有 MIPI DSI 输出（NT36532E），双通道需要 MIPI0 + MIPI1 同时存在。
   #
+  # 说明：MIPI1 这一位目前不被任何 mask 检查消费——slave 是在
+  # DsiPanelRegistrationEventHandler 里按实例直接链上的（见 DW_MIPI_DSI2_LIB）。
+  # 保留它是为了"连接器集合"语义完整；四处使用
+  # （DwMipiDsi2Lib / DwDpLib / AnalogixDpLib / DwHdmiQpLib）都只是查自己那一位，
+  # 多一位不会导致去找不存在的 connector。
+  #
   gRK3588TokenSpaceGuid.PcdDisplayConnectors|{CODE({
     VOP_OUTPUT_IF_MIPI0,
     VOP_OUTPUT_IF_MIPI1
