@@ -21,7 +21,7 @@
 **后果**：每次重启重新格式化；`Boot####`/`BootOrder` 不持久。
 **后续**：若要持久化，唯一非易失载体是 SPI NOR（与 D2 冲突）或 ESP 文件（需让 EDK2 在 BDS 前挂载文件系统）。
 
-## D5 — FDT 还是 ACPI？（**待定**）
+## D5 — FDT 还是 ACPI？（**已定：纯 ACPI**）
 **背景**：MU 是纯 ACPI 路线；edk2-rockchip 有 `FdtPlatformDxe`（1,479 行）+ 34 个 DT .inf。
 **选项**：
 - A. 只做 ACPI（面向 Windows）→ 可整体砍掉 FdtPlatformDxe + 34 个 DT inf，工作量显著下降

@@ -42,9 +42,35 @@ Project Mu 是**纯 ACPI** 路线（QEMU 平台没有任何 FDT 模块）。
 **理由**：`FdtPlatformDxe` 是 B 类里第二大项（1,479 行），且它服务的场景（Linux DT）**不是当前目标**；
 但它不能被简单删除——`gFdtTableGuid` 和 MAC 派生有下游依赖，需要先理清再动手。
 
-## 待办
+## 依赖核查（已完成，含一处自我更正）
 
-- [ ] 确认 `GmacPlatformDxe` 对 `FdtPlatformDxe` 的 MAC 派生到底是不是硬依赖
-- [ ] 确认 `AcpiPlatformDxe` 是否也依赖 FDT（它要读 `PcdFdtCompatMode`）
-- [ ] 决定 `devicetree/mainline/upstream` 子模块的去留
+**更正**：上一版说"MAC 派生被 GMAC 驱动依赖"是**错的**。查源码结果：
+
+| 驱动 | 是否依赖 `gFdtTableGuid` | 说明 |
+|---|---|---|
+| `GmacPlatformDxe` | ❌ **不依赖** | 全文无 `fdt`/`PcdFdtCompatMode` 引用；MAC 派生在 `FdtPlatformDxe` 自己内部完成 |
+| `AcpiPlatformDxe` | ❌ **不依赖** | 全文无 FDT 引用 |
+| `RuntimeServicesManagerDxe` | ⚠️ **弱依赖** | `EfiGetSystemConfigurationTable(&gFdtTableGuid, &Dtb)`，拿不到就 `return` |
+
+`RuntimeServicesManagerDxe` 的用途（`RuntimeServicesManagerDxe.c:69-90`）：
+
+```c
+Status = EfiGetSystemConfigurationTable (&gFdtTableGuid, &Dtb);
+if (EFI_ERROR (Status) || (Dtb == NULL)) return;   // 没有 FDT 就直接返回
+if (Context->OsType != ExitBootServicesOsLinux) return;
+// Linux+DT 启动时，禁用 EFI 的 RTC 服务，让 Linux 用原生 RTC 驱动
+gRT->GetTime = GetTime;  ...
+```
+
+**结论：砍掉 `FdtPlatformDxe` 对 Windows 目标零影响。**
+唯一后果是"Linux 用 DT 启动时不再自动禁用 EFI RTC 服务"——而 Windows 不走这条路。
+
+## 定案
+
+**D5 = 纯 ACPI（阶段 1–3），暂不移植 `FdtPlatformDxe`。**
+
+- 节省：1,479 行 B 类代码 + 34 个 DT .inf
+- 保留 `RuntimeServicesManagerDxe`（它自己会优雅降级）
+- `devicetree/mainline/upstream` 子模块：**仍需处理**，因为 `RockchipPkg.dec` 的 `[Includes]` 硬引用它（删引用即可）
+- 若未来要跑 Rockchip 厂商内核（只走 DT），再补 `FdtPlatformDxe` —— 本决策可逆
 
