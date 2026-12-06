@@ -1,164 +1,126 @@
-# 变基到 Project Mu：RK3588 / SU30 Pro 固件移植计划
+# 执行计划（第 29 轮修订）
 
-状态：进行中（Round 1）
-目标：把 RK3588（首个目标板 SU30 Pro）的 UEFI 固件从 edk2-rk3588（TianoCore 系）变基到 Project Mu 系。
+> 本文件是**唯一权威计划**。之前的 Round 1 版本已过时，内容全部重写。
+> 配套：`docs/REPORT.md<BR><BR>（为什么这样做）、<BR><BR>docs/HANDOVER.md<BR><BR>（交接）、
+> <BR><BR>docs/BUILD_RUNBOOK.md<BR><BR>（怎么编译）。
 
----
+## 0. 当前状态（一句话）
 
-## 0. 前提与约束（来自用户，不再讨论）
+**M0 已完成**：源码骨架、板级配置、3 个驱动、ACPI、6 个静态校验器、17 份文档。
+**M1 未开始**：从未编译、从未上机。
 
-| 约束 | 说明 | 对方案的影响 |
-|---|---|---|
-| 不改 U-Boot | 不重新编译、不打补丁 | 启动只能借现成的 `boot_fit` + `bootm` 路径 |
-| 不碰 SPI NOR | 不动 NOR 上的固件 | 固件放 eMMC 的 Android 分区；NV 变量只能放 RAM（易失） |
-| Android 分区布局不变 | GPT 不动 | 只替换 `boot`/`recovery` 分区内容 |
-| 变基到 MU | 用 Project Mu 而非 TianoCore edk2 | 换底座 + 换构建系统（stuart） |
-| 本机不能编译 | aarch64 主机 | 构建走 x86_64 容器；本仓库只产出源码与静态校验 |
+<BR><BR><BR>
+76+ commits / 365 files / 56k 行 C / 六个校验器全绿
+bundle: /root/gift/mu-rk3588.bundle
+<BR><BR><BR>
 
-内置事实（已核实）：
-- `boot_fit` 会把 FIT 的 kernel 节点强制搬到 `kernel_addr_r = 0x00400000`
-  （`rk3588s-uboot/arch/arm/mach-rockchip/fit.c:216-243`）
-- `bootm` 在 ARM64 上的交接 = x0=FDT、MMU off、cache off、EL2
-  （`rk3588s-uboot/arch/arm/lib/bootm.c:374-418`）→ 与 BL33 契约一致
-- MU 当前 `mu_plus` 全树无 fTPM 实现 → Win11 原生 TPM 要求无法满足，只能绕过
+## 1. 阶段划分
 
----
-
-## 1. 目标产物
-
-一个自包含仓库 `mu-rk3588`，结构对齐 `mu_tiano_platforms`：
-
-```
-mu-rk3588/
-├── Platforms/
-│   └── Rk3588Pkg/              # 平台包（板无关的 RK3588 平台）
-│       ├── Rk3588Pkg.dsc
-│       ├── Rk3588Pkg.fdf
-│       ├── PlatformBuild.py
-│       ├── env/                # dsc/fdf 片段
-│       └── Drv/                # 平台驱动（引导画面、BDS 覆盖等）
-├── Silicon/
-│   └── Rockchip/
-│       ├── RK3588/             # SoC 层（从 edk2-rockchip 迁移）
-│       │   ├── Include/  Library/  Drivers/
-│       │   └── RK3588.dsc.inc
-│       └── Common/             # Dw8250SerialPortLib 等共用件
-├── Platforms/Rk3588Su30ProPkg/ # SU30 Pro 板级包（后续）
-├── ci/                         # 构建容器 + 流水线
-└── README.md
-```
-
----
-
-## 2. 代码来源与分类
-
-| 来源 | 用途 | 处理方式 |
-|---|---|---|
-| `microsoft/mu_basecore` | MU 核心（替代 edk2） | 作为依赖，不 vendoring |
-| `microsoft/mu_plus` | WOA 体验层（MsGraphicsPkg / PcBdsPkg / MsWheaPkg / MfciPkg / AdvLoggerPkg / HidPkg） | 作为依赖 |
-| `microsoft/mu_tiano_platforms` | 平台模板（PlatformBuild.py / dsc / fdf 结构） | 只参考结构 |
-| `edk2-rk3588/edk2-rockchip` | RK3588 SoC 代码素材 | 复制本仓库，分 A/B/C 迁移 |
-
-迁移分类（待 inventory 报告确认数量）：
-- **A 类**：纯 SoC 通用（GpioLib、CruLib、OtpLib、SaradcLib、PciSegmentLib…）→ 基本原样拷贝，改 `[Packages]`
-- **B 类**：依赖 ArmPlatformPkg / EmbeddedPkg 私有 API（PlatformLib、MemoryInitPeiLib、DwcSdhciPlatformLib…）→ 适配 MU 的等价物
-- **C 类**：板级（Power rail、Panel、GPIO 描述）→ 在 Platforms 下新写
-
----
-
-## 3. 启动链设计
-
-```
-BootROM
-  └─ rkbin DDR init (loader)
-       └─ BL31  ATF (SPI NOR 中的老固件，不动)
-            └─ BL33 = MU 固件（放在 eMMC boot 分区，被 U-Boot 的 boot_fit 加载）
-```
-
-关键地址约定（与 `boot_fit` 对齐，EDK2/MU 侧改）：
-
-| 区域 | 地址 | 说明 |
-|---|---|---|
-| FV | **0x00400000** | = `kernel_addr_r`，boot_fit 强制落点 |
-| FV 大小 | 0x00500000 | 5 MB |
-| NV 变量 | 0x00900000 | 紧贴 FV 之后，RAM（易失） |
-| System RAM 起点 | 0x00930000 | 由 NV 基址自动推导 |
-
----
-
-## 4. 阶段与里程碑
-
-| 阶段 | 目标 | 验收标准 | 依赖 |
+| 阶段 | 目标 | 入口条件 | 退出判据（可验证） |
 |---|---|---|---|
-| **P0** | 仓库骨架 + 包定义 + 构建容器 | `stuart` 能解析包、产生 build 目录 | 本计划 |
-| **P1** | SEC 起来 + 串口输出 | 真机串口看到 MU/自建 SEC 的 banner | 交接契约 |
-| **P2** | MMU + 内存 HOB + DXE Core | 串口看到 DXE Core 启动日志 | P1 |
-| **P3** | eMMC + GOP | 能进 UEFI Shell / 看到画面 | P2 |
-| **P4** | MU 体验层 | 启动画面 + 启动菜单 | P3 |
-| **P5** | ACPI/DSDT | Windows 能识别基本设备 | P4 |
-| **P6** | SU30 Pro 板级（RK806 / 背光 / DSI） | 平板自身硬件可用 | P3 |
+| **M0** 静态骨架 | 源码完整、配置自洽 | 无 | 六个校验器全绿 ✅ **已完成** |
+| **M1** 编译通过 | 产出 BL33 FV | 一台装 mono 的机器 | <BR><BR>stuart_build<BR><BR> 退出码 0，且 FV ≤ 5 MB |
+| **M2** 启动 banner | 串口出现 UEFI 版本行 | M1 + 真机 + 串口 | 串口 1500000 打出 <BR><BR>UEFI firmware (version ...)<BR><BR> |
+| **M3** 面板点亮 | 屏幕出现画面 | M2 | 串口有 <BR><BR>NT36532E prepared<BR><BR>，屏幕有 EFI 图形输出 |
+| **M4** ACPI + OS | OS 能看到设备 | M3 | ACPI 表被解析，eMMC/PCIe/USB 可用 |
+| **M5** 产品化 | 可部署、可回滚 | M4 | 安装脚本 + 恢复流程演练通过 |
 
----
+## 2. M1：编译（当前最该做的）
 
-## 5. 最大风险（按严重度）
+### 入口条件
+- x86_64 Linux，或 aarch64 + <BR><BR>mono-runtime<BR><BR>
+- <BR><BR>acpica-tools<BR><BR>、<BR><BR>device-tree-compiler<BR><BR>、<BR><BR>python3-venv<BR><BR>
+- 拉取 <BR><BR>mu_basecore<BR><BR> 与 <BR><BR>mu_plus<BR><BR>（release/202608）
 
-1. **MU 的 ARM SEC 契约未知** — mu_tiano_platforms 的 QemuSbsaPkg 走 TF-A + 某 SEC；若它不是 PeilessSec 等价物，BL33 交接（x0/x1/EL）可能不同。→ P1 前必须先定死。
-2. **构建必须 x86_64** — 本机 aarch64 无法编译；需要容器 + CI。
-3. **edk2-rockchip 的 B 类依赖** — ArmPlatformPkg 的 PrePi/PeilessSec 在 MU 中可能已重构。
-4. **无 fTPM** — Win11 需绕过 TPM 检查。
-5. **DSI 双通道 + DSC** — 原 edk2-rockchip 里双通道代码被 `#if 0`，迁移后仍需重写。
+### 任务
 
----
+| ID | 任务 | 依赖 | 验收 |
+|---|---|---|---|
+| M1-T1 | 跑 <BR><BR>./tools/run_checks.sh<BR><BR> | — | 六绿（30 秒，先做） |
+| M1-T2 | <BR><BR>stuart_setup<BR><BR> / <BR><BR>stuart_update<BR><BR> | T1 | 无报错 |
+| M1-T3 | <BR><BR>stuart_build<BR><BR> | T2 | 产出 <BR><BR>FV/BL33_AP_UEFI.Fv<BR><BR> |
+| M1-T4 | 记录并修所有编译错误 | T3 | 重复到 T3 通过 |
+| M1-T5 | 核对 FV 大小 ≤ 0x500000 | T3 | 确认大小 |
+| M1-T6 | <BR><BR>tools/make_fit.sh<BR><BR> 打 FIT | T3 | <BR><BR>mkimage<BR><BR> 成功 |
 
-## 6. 本轮（Round 1）交付物
+### 已知会炸的点
+见 <BR><BR>docs/BUILD_RUNBOOK.md<BR><BR> §5（8 条），按概率排序。
 
-- [ ] 三份子智能体报告（模板 / 清点 / 构建主机）
-- [ ] 本计划文档
-- [ ] 仓库骨架目录 + 第一批 A 类库拷贝
-- [ ] Python 语法静态校验
+## 3. M0 遗留任务（可在无硬件时做）
 
-## 7. 不做的事（明确排除）
+| ID | 任务 | 依据 | 优先级 |
+|---|---|---|---|
+| M0-T1 | VOP2 per-window AXI id | tri-vop2 #2；U-Boot <BR><BR>rockchip_vop2.c:3734-3753<BR><BR> | 中（带宽/QoS） |
+| M0-T2 | <BR><BR>DITHER_DOWN_MODE<BR><BR> + pre_dither 按 output_mode | tri-vop2 #6；本板 10bpc | **高**（可能影响色彩） |
+| M0-T3 | <BR><BR>DSP_BG<BR><BR> 写 Val 而非 0 | tri-vop2 #5 | 低（仅 YUV overlay） |
+| M0-T4 | 隔行 <BR><BR>VActEndF1<BR><BR> 用 VDisplay | tri-vop2 #8 | 低（非隔行） |
+| M0-T5 | DCPHY APB 复位 | tri-dsi ②；需直接动 CRU | 低（软复位已覆盖） |
+| M0-T6 | <BR><BR>EDPI_TE_EN<BR><BR> 条件化 | tri-vop2 #7 | 无（video mode） |
+| M0-T7 | 复核 <BR><BR>check_unused_symbols<BR><BR> 的 564 条零引用 | 30 轮新增工具 | 中（需人工筛） |
 
-- 不在本机尝试编译（会失败且浪费时间）
-- 不改 U-Boot、不动 SPI NOR
-- 不做真机刷写（无硬件）
+## 4. M2：启动 banner
 
----
+| ID | 任务 | 判断依据 |
+|---|---|---|
+| M2-T1 | <BR><BR>fastboot boot out/edk2.fit<BR><BR>（零写入） | 失败会自动 <BR><BR>do_reset()<BR><BR> 回 Android |
+| M2-T2 | 串口 1500000 8N1 抓 log | 见 <BR><BR>docs/BRINGUP_M1.md<BR><BR> 判定图 |
+| M2-T3 | 若静默：按判定图逐层排查 | BL31 → U-Boot → PeilessSec → DXE |
 
-## 8. 参考文件索引
+**判定分界**：出现 <BR><BR>UEFI firmware<BR><BR> 行 = SEC/PEI 通过；出现 DXE 驱动日志 = DXE 起来。
 
-- `/root/gift/edk2-rk3588` — 素材来源（edk2-rockchip）
-- `/root/gift/rk3588s-uboot` — U-Boot 事实依据（boot_fit / bootm / 内存布局）
-- `/root/gift/kernel-rk3588s` — SU30 Pro 硬件清单（DTS）
-- `/root/gift/work/REPORT_*.md` — 子智能体报告
+## 5. M3：面板
 
----
+| ID | 任务 | 依赖 |
+|---|---|---|
+| M3-T1 | 确认 <BR><BR>DcpkyBiasCon2=0x3243<BR><BR> 生效（串口打点） | M2 |
+| M3-T2 | 确认 429 条序列下发成功（CRI 不超时） | M2 |
+| M3-T3 | 无画面：按 PANEL_SPEC §4 的 9 步顺序逐段验证 | M3-T2 |
+| M3-T4 | 背光不亮：查 I2C8 是否实例化（<BR><BR>PcdI2cSlaveBuses<BR><BR>） | M2 |
+| M3-T5 | 花屏/偏色：查 <BR><BR>OutputMode<BR><BR> 是否 AAAA、DSC 深度是否 8bit | M3-T2 |
 
-## 9. 进度（Round 1 / M0 完成）
+## 6. M4 / M5
 
-**已完成**
+略写（依赖 M3 结果，现在细化没有意义）。要点：
+- ACPI 表能否被 OS 接受（<BR><BR>PcdConfigTableMode<BR><BR> 已修，真机未验）
+- eMMC / PCIe / USB 的 OS 侧驱动
+- 部署脚本 + 回滚演练
 
-- [x] 三份子智能体报告：`work/REPORT_mu_template.md`、`work/REPORT_rk3588_inventory.md`、本仓 `docs/BUILD_HOST.md`（本机实测）
-- [x] 仓库骨架：`Platforms/Rk3588Pkg/` + `Silicon/Rockchip/`（65 个 .inf，3.6 MB）
-- [x] 平台五件套：`.dsc` / `.fdf` / `.dec` / `.ci.yaml` / `PlatformBuild.py`
-- [x] FDF 按 boot_fit 路径重排：FV@0x400000、NV@0x900000
-- [x] FIT 打包工具：`tools/edk2_bl33.its` + `tools/make_fit.sh`
-- [x] 静态校验：81 个描述文件、209 个本地引用全部存在、Python 语法通过
-- [x] 决策记录 D1–D8
+## 7. 并行化：哪些能派子智能体
 
-**已验证的关键事实**
+| 工作 | 适合子智能体 | 理由 |
+|---|---|---|
+| 文件级差异对照（Linux/U-Boot/EDK2 三方） | ✅ **已验证有效** | 29 轮里 12 个 bug 靠它 |
+| 写新驱动 | ✅ 已验证（AdcKeys / Backlight / Panel） | 接口明确 |
+| 编译错误修复 | ❌ | 需连续迭代与判断 |
+| 真机调试 | ❌ | 需要硬件 |
 
-- MU 与 edk2-rk3588 共用同一个 SEC 模块（`ArmPlatformPkg/PeilessSec`）→ 交接契约不变
-- `boot_fit` 强制 `kernel_addr_r=0x00400000` → FV 基址必须随之改变
-- 清点：A=6（2,843 行）/ B=11（7,886 行）/ C=92（12,363 行）
-- 本机（aarch64）无 docker/mono/dotnet → **不能构建，也不该尝试**
+**派活的正确姿势**（经验）：
+1. 给出**已核实的事实清单**（别让子智能体重新推导）
+2. 给出**判据**（"EDK2 与 U-Boot 不同 = 移植错误"）
+3. 要求**带 file:line 的证据**
+4. 要求**分级**（有影响 / 无影响 / 需真机）
 
-**未完成（下一轮）**
+## 8. 风险登记册
 
-- [ ] D5 定案：FDT vs 纯 ACPI（影响是否移植 FdtPlatformDxe 的 1,479 行）
-- [ ] D8：裁剪 `Rockchip.dsc.inc` 里 edk2-platforms 的依赖（AMD GOP / Realtek UNDI / X86Emulator / Ext4Pkg / DesignWare）
-- [ ] 补 `devicetree/mainline/upstream` 依赖（`RockchipPkg.dec` 的 [Includes]）
-- [ ] M1 验证清单（真机串口 banner）——需硬件
+| 风险 | 概率 | 影响 | 缓解 |
+|---|---|---|---|
+| 首次编译错误过多（>50） | 高 | 拖一周 | 六个静态校验器已排除机械错误；runbook 列了 8 类 |
+| 启动静默无输出 | 中 | 难定位 | 判定图 + FIT 零写入，失败自动回滚 |
+| 面板点亮失败 | 中高 | 阻塞 M4 | 已修 12 个显示 bug；PANEL_SPEC 有 9 步逐段验证表 |
+| BL31（NOR 里）不支持所需 SCMI/时钟 | 低 | **需改 BL31，违反约束** | 用 U-Boot 已配好的时钟，不依赖 BL31 |
+| 想改 U-Boot 的诱惑 | 中 | 违反硬约束 | 已有 boot_fit 路径可用，坚持不动 |
+| 无 TPM，Win11 装不上 | 确定 | 只能绕 | 记录为已知限制 |
 
-**结论**：M0（静态骨架）达成；后续任何推进都必须在 x86_64 构建机上做，本机只做源码与文档。
+## 9. 下一步（三件事，按顺序）
 
+1. **M1-T1**：跑 <BR><BR>./tools/run_checks.sh<BR><BR>（任何机器，30 秒）
+2. **M1-T2/T3**：找一台装 mono 的机器跑 <BR><BR>stuart_build<BR><BR>
+3. 同时可做 **M0-T2**（10bpc dither），这是唯一还可能影响画面的静态项
+
+## 10. 变更记录
+
+| 轮次 | 变更 |
+|---|---|
+| 1 | 初版计划（Phase 0-4） |
+| 13 | 定案 D1–D13 |
+| 29 | **重写**：改为 M0–M5 阶段制，加入任务表、并行化方案、风险册 |
