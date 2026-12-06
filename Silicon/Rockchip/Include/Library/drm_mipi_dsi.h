@@ -182,6 +182,14 @@ struct mipi_dsi_device {
 static inline int mipi_dsi_pixel_format_to_bpp(enum mipi_dsi_pixel_format fmt)
 {
 	switch (fmt) {
+	//
+	// 原厂 include/drm/drm_mipi_dsi.h:220-221 返回 30。
+	// 移植版漏掉这个 case，RGB101010 会落到末尾 return -EINVAL，
+	// 而 DwMipiDsi2Lib.c:539 正是用它算 lane rate —— 本板会算出负码率。
+	//
+	case MIPI_DSI_FMT_RGB101010:
+		return 30;
+
 	case MIPI_DSI_FMT_RGB888:
 	case MIPI_DSI_FMT_RGB666:
 		return 24;
