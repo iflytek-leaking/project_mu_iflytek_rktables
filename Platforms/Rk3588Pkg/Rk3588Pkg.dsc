@@ -18,6 +18,8 @@
   BUILD_TARGETS                  = DEBUG|RELEASE|NOOPT
   SKUID_IDENTIFIER               = DEFAULT
   FLASH_DEFINITION               = Rk3588Pkg/Rk3588Pkg.fdf
+  PLATFORM_DIRECTORY             = Platforms/Rk3588Pkg
+  RK_PLATFORM_FVMAIN_MODULES     = $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/Board.fdf.inc
 
   # 本平台不构建 TF-A（BL31 沿用 NOR 中既有固件）
   DEFINE RK3588_GMAC_ENABLE      = FALSE

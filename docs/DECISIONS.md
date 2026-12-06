@@ -116,3 +116,32 @@
 
 平台 DSC 里不再直接写板级 SMBIOS PCD —— 单一来源原则。
 
+
+## D12 — ACPI 表结构
+
+**状态**：已实施（M4 的第一块）
+
+```
+Platforms/Rk3588Pkg/Device/iflytek-su30pro/
+├── AcpiTables/
+│   ├── AcpiTables.inf   ← 照搬 ROCK5B 的 .inf（公共 aslc 取自 RK_COMMON_ACPI_DIR）
+│   └── Dsdt.asl         ← 板级选择：include 哪些公共 ASL
+└── Board.fdf.inc        ← 进 FV.FvMain（RuleOverride = ACPITABLE）
+```
+
+**设计要点**
+
+1. **不重写公共 ASL**。`Silicon/Rockchip/RK3588/AcpiTables/` 里已有 Emmc/Pcie/Gpio/I2c/Uart/Usb2/Usb3 等 26 个 .asl，
+   板级 `Dsdt.asl` 只负责选哪几份 + 板级参数。
+2. **照搬而不是自创 .inf**：`include()` 的搜索路径依赖 BaseTools 的 `-I + 源文件目录` + Trim 的 include 列表，
+   机制细节不 build 无法确认，所以直接用上游验证过的 .inf。
+3. **按 v11 DTS 裁剪**：去掉 Sdhc（无卡槽，D10）、Sata、Gmac；保留 Pcie（5 个 RC 全声明，seg3/seg4 有用）。
+
+**当前 DSDT 覆盖**：SCMI、CPU、PCIe×5、eMMC、DMA、GPIO、I2C、UART、USB2、USB3×3。
+
+**尚未覆盖**（M4 后续）：
+- 音频 es8326（I2C7）——需 I2s.asl + 板级 codec ASL
+- 触摸 Novatek NT36532E（SPI0）
+- 音量按键 adc-keys（SARADC ch1）——公共库里没有，需自写
+- 背光 / 面板（显示链路走 UEFI GOP，不一定要 ASL）
+

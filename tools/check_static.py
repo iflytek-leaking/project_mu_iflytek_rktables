@@ -28,6 +28,12 @@ EXTERNAL = (
     "OvmfPkg/", "SignedCapsulePkg/", "Silicon/AMD/",
 )
 
+# 已知路径宏（与 DSC/FDF 里的 DEFINE 对应）
+MACROS = {
+    "$(PLATFORM_DIRECTORY)": "Platforms/Rk3588Pkg",
+    "$(RK_COMMON_ACPI_DIR)": "Silicon/Rockchip/RK3588/AcpiTables",
+}
+
 TOKEN = re.compile(r"\b([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:inf|dec|dsc|fdf|inc))\b")
 
 
@@ -51,9 +57,15 @@ def main() -> int:
             s = line.strip()
             if s.startswith("#"):
                 continue
-            for m in TOKEN.finditer(line):
+            # 先在整行上展开已知宏，再分词；未知宏替换为哨兵后跳过
+            expanded = line
+            for k, v in MACROS.items():
+                expanded = expanded.replace(k, v)
+            expanded = re.sub(r"\$\([A-Za-z0-9_]+\)", "__MACRO__", expanded)
+
+            for m in TOKEN.finditer(expanded):
                 ref = m.group(1)
-                if ref.startswith("$") or "/" not in ref:
+                if "__MACRO__" in ref or "/" not in ref:
                     continue
                 if is_external(ref):
                     external_refs.add(ref)

@@ -4,7 +4,11 @@
 # RK3588 没有 XBL，也没有可复用的厂商 UEFI 驱动，所以这里必须从 edk2-rockchip 源码移植。
 
 [Components.common]
-  # TODO(M2): Platforms/Rk3588Pkg/Device/iflytek-su30pro/AcpiTables/AcpiTables.inf
-  # TODO(M2): Platforms/Rk3588Pkg/Device/iflytek-su30pro/DeviceTree/Vendor.inf
+  #
+  # ACPI 表：Dsdt.asl + 公共 aslc（Madt/Fadt/Gtdt/Spcr/Mcfg/Dbg2/Pptt）
+  #
+  $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/AcpiTables/AcpiTables.inf
+
+  # TODO(M2): $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/DeviceTree/Vendor.inf
   # TODO(M3): 背光 ktz8868 / 面板 DSI 初始化
 
