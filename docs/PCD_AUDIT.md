@@ -10,6 +10,7 @@
 | 2 | `PcdComboPhy0/2ModeDefault` | `0`（非 PCIe） | Switchable=FALSE 时强制用 0 → PCIe 起不来 | ✅ 已修 |
 | 3 | `RK_SD_ENABLE`（宏） | `TRUE` | RkSdmmcDxe 抢 GPIO0_A4（霍尔中断） | ✅ 已修 |
 | 4 | `PcdDwcSdhciDisableHs400` | `FALSE` | 本板只支持 HS200，开 HS400 会挂 | ✅ 已修 |
+| 5 | `PcdConfigTableModeDefault` | `0` | 0 既不含 ACPI 位也不含 FDT 位 → `AcpiPlatformDxe` 直接 `EFI_UNSUPPORTED<BR> **Windows 拿不到任何 ACPI 表** | ✅ 已修（设为 1） |
 
 所以对 `RK3588.dec` 的 `[PcdsFixedAtBuild]` 段做了逐项审计（约 45 个 PCD）。
 

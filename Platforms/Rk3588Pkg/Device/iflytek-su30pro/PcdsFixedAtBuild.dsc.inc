@@ -23,6 +23,17 @@
   })}
 
   #
+  # 配置表模式 —— **必须设置**（默认 0 = 既不装 ACPI 也不装 FDT）。
+  # AcpiPlatformDxe.c:578:
+  #     if ((PcdGet32 (PcdConfigTableMode) & CONFIG_TABLE_MODE_ACPI) == 0) {
+  #         DEBUG("ACPI support is disabled by the settings");
+  #         return EFI_UNSUPPORTED;
+  #     }
+  # 本平台按 D5 走纯 ACPI，故取 CONFIG_TABLE_MODE_ACPI = 1。
+  #
+  gRK3588TokenSpaceGuid.PcdConfigTableModeDefault|1
+
+  #
   # PCIe 组合 PHY 模式 —— **必须设置**。
   # RK3588Dxe/ComboPhy.c:213/239 的逻辑：Switchable=FALSE 时强制使用 ModeDefault；
   # 而 ModeDefault 默认是 0（既非 PCIe 也非 SATA/USB3），PCIe 会起不来。
