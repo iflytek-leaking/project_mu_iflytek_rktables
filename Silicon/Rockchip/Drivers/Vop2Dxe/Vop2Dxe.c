@@ -2888,14 +2888,26 @@ Vop2Init (
    */
   /* todo: only support VP2 for now */
   ASSERT (CrtcState->CrtcID == 2);
-  if (HAL_CRU_ClkGetMux (DCLK_VOP2) == DCLK_VOP2_SEL_DCLK_VOP2_SRC) {
-    if (ConnectorState->OutputInterface & VOP_OUTPUT_IF_HDMI0) {
-      HAL_CRU_ClkSetMux (DCLK_VOP2, DCLK_VOP2_SEL_CLK_HDMIPHY_PIXEL0_O);
-    } else if (ConnectorState->OutputInterface & VOP_OUTPUT_IF_HDMI1) {
-      HAL_CRU_ClkSetMux (DCLK_VOP2, DCLK_VOP2_SEL_CLK_HDMIPHY_PIXEL1_O);
-    } else {
-      Vop2SetClk (CrtcState->CrtcID, DclkRate * 1000);
+  //
+  // 注意原来这里写的是：
+  //     if (mux == SRC) { ...HDMI 切换... else Vop2SetClk(); }
+  // 也就是**只有 mux 已经是 VPLL 源时才会设频**，而全树没有任何地方把
+  // mux 设回 DCLK_VOP2_SEL_DCLK_VOP2_SRC。一旦 U-Boot 交班时 mux 停在
+  // HDMI PHY PLL 上，Vop2SetClk 就永远不执行 —— 像素时钟保持旧值，
+  // 表现为时序不对（或干脆不亮），而且没有任何报错。
+  //
+  // 改成：非 HDMI 输出时先确保 mux 指回 VPLL 源，再设频。
+  //
+  if (ConnectorState->OutputInterface & VOP_OUTPUT_IF_HDMI0) {
+    HAL_CRU_ClkSetMux (DCLK_VOP2, DCLK_VOP2_SEL_CLK_HDMIPHY_PIXEL0_O);
+  } else if (ConnectorState->OutputInterface & VOP_OUTPUT_IF_HDMI1) {
+    HAL_CRU_ClkSetMux (DCLK_VOP2, DCLK_VOP2_SEL_CLK_HDMIPHY_PIXEL1_O);
+  } else {
+    if (HAL_CRU_ClkGetMux (DCLK_VOP2) != DCLK_VOP2_SEL_DCLK_VOP2_SRC) {
+      HAL_CRU_ClkSetMux (DCLK_VOP2, DCLK_VOP2_SEL_DCLK_VOP2_SRC);
     }
+
+    Vop2SetClk (CrtcState->CrtcID, DclkRate * 1000);
   }
 
   Vop2MaskWrite (
