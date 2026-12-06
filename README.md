@@ -65,8 +65,9 @@ mu-rk3588/
 | `check_static.py` | 描述文件引用完整性 + Python 语法 |
 | `check_board_pcds.py` | 板级 PCD 是否覆盖 + 宏是否有定义 + 危险默认值 |
 | `check_dsc_fdf_consistency.py` | 模块是否"DSC 与 FDF 各写一遍"（MU 硬规则） |
+| `check_libclass.py` | 每个模块需要的 LibraryClass 是否都有映射（首次构建失败榜首） |
 
-当前状态：**0 error / 0 warning**（DSC 与 FDF 各 29 个本地模块，完全对齐）。
+当前状态：**四个检查全绿**（DSC/FDF 各 29 个模块完全对齐；31 个活跃模块的 43 个库类全部有映射）。
 
 第二个是本项目踩坑经验的固化。它检查三件事：
 

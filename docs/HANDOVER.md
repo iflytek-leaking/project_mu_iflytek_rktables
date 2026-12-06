@@ -127,7 +127,7 @@ mu-rk3588/
 ## 8. 工具
 
 ``bash
-./tools/run_checks.sh     # 三个校验器一次跑完（当前 0 error / 0 warning）
+./tools/run_checks.sh     # 四个校验器一次跑完（当前 0 error / 0 warning）
 tools/make_fit.sh FV DTB   # 打 FIT + 打印部署命令
 ``
 
