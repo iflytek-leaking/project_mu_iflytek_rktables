@@ -80,6 +80,39 @@ Debug 构建会直接挂住。本文件记录对 B 类的系统排查。
 
 **结论：未发现缺陷。**这段代码的防御性比一般移植代码高（考虑了 I2cDxe 后派发、stale 事件、多 master 实例）。
 
+## 函数级对照战役（第 24–27 轮）
+
+三个子智能体按文件分工（DSI / VOP2 / DSC+面板），把移植版和原厂 Linux 驱动**逐函数**对照。
+结果：**8 个真问题**，全部是"移植时漏了一行/挪错一行"，编译器与静态检查器都发现不了。
+
+| # | 问题 | 后果 | 位置 |
+|---|---|---|---|
+| 1 | 缺 <BR><BR>MIPI_DSI_FMT_RGB101010<BR><BR> 枚举 | 编译错误 | <BR><BR>drm_mipi_dsi.h<BR><BR> |
+| 2 | <BR><BR>mipi_dsi_pixel_format_to_bpp()<BR><BR> 缺 case，返回 -EINVAL | 负码率 → 链路失败 | 同上 |
+| 3 | DSC 时没把 IPI 深度强制 8bit | 花屏/黑屏 | <BR><BR>DwMipiDsi2Lib.c:709<BR><BR> |
+| 4 | <BR><BR>AutoCalcMode<BR><BR> 从未赋值（永远 manual） | 与原厂选择的模式不符 | 协议 + 驱动 |
+| 5 | 初始化序列发在 <BR><BR>enable()<BR><BR> 之后 | video mode 下 LPDT 无隙可用 | <BR><BR>:1400<BR><BR> |
+| 6 | CRI 等待超时 1ms（原厂 20ms） | 429 条命令开头即超时 | <BR><BR>:180<BR><BR> |
+| 7 | 输出模式硬编码 P888 | 10bpc 面板丢 2bit 色深 | <BR><BR>:1000<BR><BR> |
+| 8 | <BR><BR>OutputInterface<BR><BR> 用 <BR><BR>==<BR><BR> 比较 | 双通道两 bit → 永远不匹配 → **面板根本不初始化** | <BR><BR>LcdGraphicsOutputDxe.c:183<BR><BR> |
+| 9 | 双通道使能位从未写入 | dsi1 无有效像素 → 黑屏 | <BR><BR>Vop2Dxe.c:1223<BR><BR> |
+| 10 | <BR><BR>OverScan<BR><BR> 四边 margin 为 0 | 有效区宽 0、起点偏半屏、开 scale-down | <BR><BR>LcdGraphicsOutputDxe.c:172<BR><BR> |
+| 11 | <BR><BR>enable()<BR><BR> 没清 <BR><BR>BTA_EN<BR><BR> | 视频模式下主机错误交还总线 | <BR><BR>:867<BR><BR> |
+
+（11 条，其中 1–3 是第 24 轮发现，4–5 + 7 在第 26 轮，8–11 在第 27 轮。）
+
+### 有价值但**不是** bug 的结论
+
+- <BR><BR>drm_dsc.c<BR><BR> 与原厂逐字节相同，且**全树无调用者**（PPS 全靠 <BR><BR>PanelInitSeq.h<BR><BR> 硬编码）
+- <BR><BR>PanelInitSeq.h<BR><BR> 与 v11 DTS 的 2470B/429 条完全一致
+- <BR><BR>SYS_CLK<BR><BR> 硬编码 351MHz 只在 <BR><BR>phy_ratio_cfg<BR><BR> 里用，而该函数在 auto 模式下被跳过 → 打开 <BR><BR>AutoCalcMode<BR><BR> 后此问题消失
+- dclk 链数值验算：core 296.936 / out 148.468 / mipi 74.234 MHz，与 Linux 完全一致
+
+### 已知未做
+
+- <BR><BR>host_softrst<BR><BR> 少了 APB 复位（原厂有 <BR><BR>reset_control_assert<BR><BR>，UEFI 侧没有 reset framework，需直接动 CRU）
+- PHY clk_type 两段式、<BR><BR>DSP_BG 0x80000000<BR><BR>、standby/cfg_done 顺序：需真机确认
+
 ## 未覆盖
 
 - <BR><BR>RK3588Dxe/Display.c<BR><BR> 的 20 个断言只抽查了与模式相关的部分
