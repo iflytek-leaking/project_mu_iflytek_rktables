@@ -1014,23 +1014,32 @@ static int dw_mipi_dsi2_connector_init(ROCKCHIP_CONNECTOR_PROTOCOL *conn, DISPLA
 	// RGB101010 -> AAAA，RGB888 -> P888，RGB666 -> P666，RGB565 -> P565。
 	// 移植版原本硬编码 P888，本板是 10bpc 面板，会丢掉 2bit 色深。
 	//
+	//
+	// BusFormat 必须和 OutputMode 一起设：Vop2 的 dither 选择是按 bus_format 做的
+	// （原厂 rockchip_drm_vop2.c:6797-6834）。如果这里不设，Vop2 永远走 default 分支。
+	// 对照原厂 dw-mipi-dsi2-rockchip.c:1009-1029 的映射。
+	//
 	switch (dsi2->format) {
 	case MIPI_DSI_FMT_RGB101010:
 		conn_state->OutputMode = ROCKCHIP_OUT_MODE_AAAA;
+		conn_state->BusFormat  = MEDIA_BUS_FMT_RGB101010_1X30;
 		conn_state->BPC        = 10;
 		break;
 	case MIPI_DSI_FMT_RGB666:
 	case MIPI_DSI_FMT_RGB666_PACKED:
 		conn_state->OutputMode = ROCKCHIP_OUT_MODE_P666;
+		conn_state->BusFormat  = MEDIA_BUS_FMT_RGB666_1X18;
 		conn_state->BPC        = 6;
 		break;
 	case MIPI_DSI_FMT_RGB565:
 		conn_state->OutputMode = ROCKCHIP_OUT_MODE_P565;
+		conn_state->BusFormat  = MEDIA_BUS_FMT_RGB565_1X16;
 		conn_state->BPC        = 6;
 		break;
 	case MIPI_DSI_FMT_RGB888:
 	default:
 		conn_state->OutputMode = ROCKCHIP_OUT_MODE_P888;
+		conn_state->BusFormat  = MEDIA_BUS_FMT_RGB888_1X24;
 		conn_state->BPC        = 8;
 		break;
 	}

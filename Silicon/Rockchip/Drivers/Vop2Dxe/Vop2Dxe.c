@@ -2635,6 +2635,8 @@ Vop2Init (
   UINT32            Val, ActEnd;
   UINT8             DitherDownEn;
   UINT8             PreDitherDownEn;
+  // 默认 RGB888_TO_RGB565；只在 dither 打开时才有意义
+  UINT8             DitherDownMode = RGB888_TO_RGB565;
   BOOLEAN           YUVOverlay;
   UINT64            DclkRate;
 
@@ -2684,13 +2686,15 @@ Vop2Init (
 
   switch (ConnectorState->BusFormat) {
     case MEDIA_BUS_FMT_RGB565_1X16:
-      DitherDownEn = 1;
+      DitherDownEn   = 1;
+      DitherDownMode = RGB888_TO_RGB565;
       break;
     case MEDIA_BUS_FMT_RGB666_1X18:
     case MEDIA_BUS_FMT_RGB666_1X24_CPADHI:
     case MEDIA_BUS_FMT_RGB666_1X7X3_SPWG:
     case MEDIA_BUS_FMT_RGB666_1X7X3_JEIDA:
-      DitherDownEn = 1;
+      DitherDownEn   = 1;
+      DitherDownMode = RGB888_TO_RGB666;
       break;
     case MEDIA_BUS_FMT_YUV8_1X24:
     case MEDIA_BUS_FMT_UYYVYY8_0_5X24:
@@ -2720,6 +2724,21 @@ Vop2Init (
     EN_MASK,
     DITHER_DOWN_EN_SHIFT,
     DitherDownEn,
+    FALSE
+    );
+  //
+  // DITHER_DOWN_MODE（VP_DSP_CTRL bit20）：
+  //   RGB888_TO_RGB565 = 0，RGB888_TO_RGB666 = 1
+  // 原厂 U-Boot rockchip_vop2.c:3395-3397 与 Linux rockchip_drm_vop2.c:6801/6808
+  // 都会写这个位，移植版完全没写 —— 565/666 输出时降位方式会是默认值。
+  // 本板是 10bpc（dither 关闭），但补上避免以后换屏踩坑。
+  //
+  Vop2MaskWrite (
+    Vop2->BaseAddress,
+    RK3568_VP0_DSP_CTRL + VPOffset,
+    EN_MASK,
+    DITHER_DOWN_MODE_SHIFT,
+    DitherDownMode,
     FALSE
     );
   Vop2MaskWrite (

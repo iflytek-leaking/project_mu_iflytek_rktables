@@ -187,6 +187,9 @@
 #define POST_DSP_OUT_R2Y_SHIFT    15
 #define PRE_DITHER_DOWN_EN_SHIFT  16
 #define DITHER_DOWN_EN_SHIFT      17
+#define DITHER_DOWN_MODE_SHIFT    20
+#define RGB888_TO_RGB565          0
+#define RGB888_TO_RGB666          1
 #define DSP_LUT_EN_SHIFT          28
 
 #define STANDBY_EN_SHIFT  31
