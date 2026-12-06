@@ -340,10 +340,18 @@ BacklightSetPinMux (
   GpioPinSetFunction (I2C8_SDA_GPIO_BANK, I2C8_SDA_GPIO_PIN, I2C8_PIN_FUNCTION);
 
   //
+  // DTS 用的是 pcfg_pull_none_smt。GpioLib 没有 SMT（施密特触发）位的接口，
+  // 这里只能设上下拉；SMT 若确有必要需直接写 IOC 寄存器（未验证是否需要）。
+  //
+  GpioPinSetPull (I2C8_SCL_GPIO_BANK, I2C8_SCL_GPIO_PIN, GPIO_PIN_PULL_NONE);
+  GpioPinSetPull (I2C8_SDA_GPIO_BANK, I2C8_SDA_GPIO_PIN, GPIO_PIN_PULL_NONE);
+
+  //
   // pwm6_m1: v11.dtsi uses pinctrl-0 = <&pwm6m1_pins>, which maps to
   // GPIO4_C1, function 11.
   //
   GpioPinSetFunction (PWM6_GPIO_BANK, PWM6_GPIO_PIN, PWM6_PIN_FUNCTION);
+  GpioPinSetPull (PWM6_GPIO_BANK, PWM6_GPIO_PIN, GPIO_PIN_PULL_NONE);
 }
 
 /**
