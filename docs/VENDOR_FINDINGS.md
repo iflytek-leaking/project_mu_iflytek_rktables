@@ -60,10 +60,62 @@
 
 > **卫生要求**：SPI0 保持 reset；TP INT、hall、vi5300 XSHUT、各 sensor INT **都不能配成输出**（XSHUT 拉低会让器件掉电）。
 
-## 四、显示
+## 四、显示（最难的一块）
 
-待 `REPORT_drv_display.md` 汇总（VOP2 / DSI2 双通道 / DSC 1.2 / NT36532E 时序 / ktz8868 背光）。
+### 链路
 
-已知：原厂 `dw-mipi-dsi2-rockchip.c`（2065 行）的 `dsc_enable/slice_width/version_major` 等字段
-与 EDK2 的 `ROCKCHIP_DSI_PANEL_PROTOCOL` **一一对应**，说明协议结构就是从这份驱动抽出来的；
-EDK2 侧的双通道逻辑被 `#if 0` 掉了（`DwMipiDsi2Lib.c:996`），需要恢复。
+```
+VOP2 (VP2) → DSC0 + DSC1（各压一半）→ DSI2 双控制器（dsi0 + dsi1，4+4 lane，1.2 Gbps/lane）→ NT36532E TDDI
+```
+
+四路模拟电源 **VSP0/VSN0/VSP1/VSN1** 由**两颗 KTZ8868** 提供（I2C7@0x11 / I2C8@0x11，**同地址**）；
+背光由 **PWM6 → KTZ8868 内置 LED 驱动**调光。
+
+### 寄存器基址（可直接抄）
+
+| 资源 | 地址 |
+|---|---|
+| VOP2 | `0xFDD90000`（gamma LUT `0xFDD95000`） |
+| DSI2 #0 / #1 | `0xFDE20000` / `0xFDE30000` |
+| DSI GRF | `0xFD5A4000`（DSI0 +0x0000，DSI1 +0x0004） |
+| MIPI DCPHY0 / 1 | `0xFEDA0000` / `0xFEDB0000` |
+| DCPHY GRF0 / 1 | `0xFD5E8000` / `0xFD5EC000` |
+| VOP PLL | `1 187 744 000`；`ACLK_VOP = 800 MHz` |
+
+关键 GPIO：面板复位 `gpio3_PB4`（ACTIVE_LOW）、面板 enable `gpio3_PC2`、
+背光使能 `gpio1_PA1`、VSP_EN `gpio0_PC3`、VSN_EN `gpio3_PC6`、PWM6 40 kHz。
+
+### 必须复刻的 8 步（缺一不可）
+
+| # | 阶段 | 动作 |
+|---|---|---|
+| 1 | 供电 | I2C7/I2C8 各初始化 KTZ8868@0x11：`0x0C=32,0x0D=28,0x0E=28,0x09=99,0x02=BB,0x03=8D,0x08=3F,0x11=77,0x15=58,0x01=01` |
+| 2 | 面板电源 | VSP_EN=1、VSN_EN=1（建议加 1–5ms 间隔） |
+| 3 | 面板复位 | `msleep(15) → RESET=1 → 5ms → 0 → 1ms → 1 → 1ms → 0 → 10ms` |
+| 4 | DCPHY ×2 | bias(0x3243) → PLL(1.2GHz) → lane timing → PLL lock → lane enable → reset deassert → 100us |
+| 5 | DSI2 ×2 | 软复位 → PWR_UP=RESET → MANUAL_MODE=0 → PHY_MODE/CLK → VCID → DCPHY power_on → CONTINUOUS_CLK → POWER_UP → COMMAND_MODE |
+| 6 | 面板初始化 | 逐条发 `panel-init-sequence`（v11.dtsi:404-866，**第一条是 89 字节 PPS**）；末两条 `05 67 01 11`(sleep out,103ms)、`05 00 01 29`(display on) |
+| 7 | VOP2 | VP2 时序 + `dual_channel_en=1` + 两个 DSC（各写 128B PPS）+ ESMART1 图层 + `cfg_done` + `standby=0` |
+| 8 | 视频+背光 | DSI2 `AUTOCALC` 训练 → `VIDEO_MODE`(burst) → PWM6 使能 → `BL_EN=1` |
+
+### 可以省略
+
+DRM 框架（atomic/connector/vblank/fbdev/debugfs）、IOMMU、gamma/HDR/BCSH/dither/CSC、
+AFBC、缩放、writeback、PSR、VRR、TE 中断、panel sysfs。
+
+### 三个必须先验证的点
+
+1. **PPS 结构体字段顺序**（报告里的偏移是反推的）——最好从 Linux 运行时抓 VOP2 DSC 的 PPS0..PPS31 寄存器原值
+2. **`target_bits_per_pixel_x16` 的真实值**（"10bit_3x75" 的命名与 `pps_4 & 0x3` 读法可能不一致）——错了会花屏/黑屏
+3. **四路 VSP/VSN 的真实上电顺序**（Linux 是同时上电，未必满足面板 datasheet）
+
+### 最小可视路径
+
+面板**双通道绑定**，单路 DSI 跑不通，所以最小路径是「双通道 + DSC 一起上」；
+但可以先把 PPS 换成 `8bit_3x`（v11.dtsi:412）降低速率压力，先验证链路通不通。
+
+### 与 EDK2 的关系
+
+原厂 `dw-mipi-dsi2-rockchip.c`（2065 行）的 `dsc_enable / slice_width / version_major` 等字段
+与 EDK2 的 `ROCKCHIP_DSI_PANEL_PROTOCOL` **一一对应**——协议结构就是从这份驱动抽出来的。
+EDK2 侧的双通道逻辑被 `#if 0` 掉了（`DwMipiDsi2Lib.c:996`），恢复它是 M3 的核心工作。
