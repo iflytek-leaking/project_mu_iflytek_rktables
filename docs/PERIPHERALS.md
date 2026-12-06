@@ -1,0 +1,57 @@
+# SU30 Pro 外设 → 原厂驱动 → 移植结论
+
+来源：`kernel-rk3588s/arch/arm64/boot/dts/rockchip/rk3588s-tablet-su30pro-v12.dtsi`（1966 行）
+与 `-ssd-v12.dts`（276 行），逐个 compatible 反查原厂内核驱动。
+
+## 已定位的器件（21 个）
+
+| 器件 | compatible | 原厂驱动 | 子系统 | UEFI 需要？ |
+|---|---|---|---|---|
+| DSI 面板 | `simple-panel-dsi` | `panel-simple.c` | DRM | ✅ 必须（唯一显示） |
+| 背光 | `pwm-backlight` | `pwm_bl.c` | backlight | ✅ 必须 |
+| 背光升压 | `ktz8868` | `ktz8868-regulator.c` | regulator | ✅ 必须（是 regulator，不是 backlight） |
+| 触摸 | `novatek,NVT-ts-spi` | `nt36xxx.c` | input | ❌ 交给 OS |
+| RTC | `haoyu,hym8563` | `rtc-hym8563.c` | rtc | ⚠️ 可选 |
+| 按键 | `adc-keys` | `adc-keys.c` | input | ✅ 建议（音量键进 BootManager） |
+| 主充电 | `sgm,sgm41542` | `sgm41542_charger.c` | power | ⚠️ 视供电策略 |
+| 副充电 | `sc,sc89890` | `sc89890_charger.c` | power | ⚠️ |
+| 电池保护 | `sc,sc8551-standalone` | `sc8551_charger.c` | power | ❌ |
+| 电量计 | `cellwise,cw221X` | `cw221x_battery.c` | power | ⚠️ 影响低电判定 |
+| PD 控制 | `hynetek,husb311` | `tcpci_husb311.c` | typec | ❌ 初期 |
+| USB 切换 | `dioo,dio4480` | `dio4480.c` | typec/mux | ❌ |
+| 充电管理 | `rockchip-charger-manager` | `rockchip_charger_manager.c` | power | ❌ |
+| CPU 供电 | `rockchip,rk8602` / `rk8603` | `rk860x-regulator.c` | regulator | ✅ 必须 |
+| 显示供电 | `willsemi,wl2868c` | `wl2868c-regulator.c` | regulator | ✅ 必须 |
+| 电荷泵 | `cps8601` | `cps8601_wl_charger.c` | power | ⚠️ |
+| 电池模型 | `simple-battery` | `power_supply_core.c` | power | ❌ |
+| 固定轨 | `regulator-fixed` | `fixed.c` | regulator | ✅ 按 DTS 建 |
+| OTG 供电 | `otg-vbus` | `sgm41542_charger.c` | power | ❌ |
+
+## 未定位（32 个）—— 基本都不需要 UEFI
+
+| 子系统 | 器件 | 位置（未拉取） |
+|---|---|---|
+| 音频 | `everest,es8326`、`awinic,aw883xx_smartpa`×4、`ES7202_PDM_ADC`×2、multicodecs-card、simple-audio-card | `sound/soc/` |
+| 摄像头 | ov02b10、ov08d10、ov16880、ov16885、dw9714 | `drivers/media/i2c/` |
+| 传感器 | qst,qmi8658、st,lsm6dsr、stk,ak09973、senodia,sh3201、evisionics,vi5300 | `drivers/iio/` |
+| 灯效 | awinic,aw9110、awinic,aw95016、awinic,aw36518 | `drivers/leds/` |
+| 杂项 | jedec,spi-nor、rockchip,rk3588-grf、hall-mh248、sgmicro,sgm42622b（马达） | 各处 |
+
+**结论：这些全部交给 OS，UEFI 阶段不碰。**
+
+## 与 Aloha 模型的对照
+
+| Aloha（高通） | 本项目（RK3588） |
+|---|---|
+| 从 XBL 抠预编译 DXE 驱动 | 无 XBL，必须按原厂 Linux 驱动复刻序列 |
+| Binaries/ + PatchedBinaries/ | 改为「读原厂 C 驱动 → 在 EDK2 里重写最小序列」 |
+| 触摸驱动在 Windows 侧 | 相同：UEFI 不驱动触摸 |
+
+## 待补
+
+四个域的深度分析（子智能体产出）：
+
+- `work/REPORT_drv_display.md` — DSI/VOP2/DSC/面板/背光时序
+- `work/REPORT_drv_power.md` — 电源轨顺序、充电芯片最小初始化
+- `work/REPORT_drv_storage.md` — eMMC/PCIe 序列
+- `work/REPORT_drv_input.md` — Novatek/HYM8563/ADC 按键
