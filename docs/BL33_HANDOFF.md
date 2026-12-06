@@ -64,6 +64,31 @@ mu_tiano_platforms/Platforms/QemuArmVirtPkg/QemuArmVirtPkg.dsc:907：
 ArmPlatformPkg/PeilessSec/PeilessSec.inf {
 ```
 
+## 6. 地址契约核对（第 32 轮补充）
+
+三方必须一致，已逐项核对：
+
+| 项 | 值 | 来源 |
+|---|---|---|
+| U-Boot <BR><BR>kernel_addr_r<BR><BR> | <BR><BR>0x00400000<BR><BR> | <BR><BR>rk3588_common.h:22<BR><BR> |
+| FDF <BR><BR>BaseAddress<BR><BR> | <BR><BR>0x00400000<BR><BR> | <BR><BR>Rk3588Pkg.fdf:26<BR><BR>（同时给 <BR><BR>PcdFdBaseAddress<BR><BR> 赋值） |
+| FV 在 FD 内偏移 / 大小 | <BR><BR>0x00000000<BR><BR> / <BR><BR>0x00500000<BR><BR> | <BR><BR>Rk3588Pkg.fdf:50<BR><BR> |
+| <BR><BR>PcdFvBaseAddress<BR><BR> | 由 FDF 的 <BR><BR>PcdOffsetCName|PcdSizeCName<BR><BR> 布局**自动生成** = <BR><BR>0x400000<BR><BR> | 无需在 DSC 重复定义 |
+| FIT <BR><BR>load<BR><BR> / <BR><BR>entry<BR><BR> | <BR><BR>0x00400000<BR><BR> | <BR><BR>tools/edk2_bl33.its:23-24<BR><BR> |
+
+### NV 变量区（易失，见 D4）
+
+| 项 | 值 |
+|---|---|
+| 位置 | FD 偏移 <BR><BR>0x500000<BR><BR> → 绝对 <BR><BR>0x00900000<BR><BR> |
+| 大小 | 变量 64K + FTW working 64K + FTW spare 64K |
+| 谁初始化 | <BR><BR>RkFvbDxe<BR><BR> 自己写头并格式化（<BR><BR>RkFvbDxe.c:150<BR><BR> 起） |
+| 依赖 | depex 只有 <BR><BR>gEfiResetNotificationProtocolGuid<BR><BR>，**不依赖 NorFlashDxe** |
+
+> ⚠️ FIT 只加载 5 MB 的 FV（<BR><BR>0x400000<BR><BR>–<BR><BR>0x900000<BR><BR>），**NV 区不在加载范围内**。
+> 首次启动时那片 RAM 是任意内容，靠 RkFvbDxe 重新格式化才可用 ——
+> 这意味着变量只在单次开机内有效，掉电即失，与 D4 的取舍一致。
+
 ## 5. 结论
 
 | 要求 | bootm 提供 | 结论 |
