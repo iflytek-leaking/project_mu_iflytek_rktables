@@ -21,6 +21,31 @@
 > **最危险的一条**：`RkSdmmcDxe` 占用了 GPIO0_A4 —— 而它是霍尔传感器的中断脚。
 > 本板没有 SD 槽，这个驱动纯属负资产，M3 之前就该裁掉。
 
+### eMMC 的精确序列（EDK2 当前缺的）
+
+原厂 `sdhci-of-dwcmshc.c`：
+
+| 阶段 | 动作 |
+|---|---|
+| identify | 强制 **375 kHz** |
+| ≤ 52 MHz | 关 DLL，预置 `STRBIN = 0x0C100000` |
+| > 52 MHz | DLL 软复位 → 写 `5<<16|2<<8|START` → 轮询 LOCKED/TIMEOUT **500 ms** → 写 `ATCTRL(0x540)=0x001D0000` → `TXCLK=0x29000010`、`STRBIN=0x09000004` |
+| RESET_ALL | 5 路 CRU reset 先拉低 1 µs 再释放 |
+
+**edk2-rockchip 的差距**：没有写 `ATCTRL(0x540)`；DLL 锁定超时只有 **0.5 ms**（原厂 500 ms）；
+STRBIN tapnum 用 **0x3**（原厂 0x4）；没有 CRU 时钟门控与 5 路复位。
+
+### PCIe link 时序（EDK2 要拉长）
+
+PERST 拉低 → 使能 LTSSM → **保持 200 ms** → 释放 → 1 ms → 按 **100 × 20 ms** 轮询
+`LTSSM_STATUS(0x300)` 的 BIT16|BIT17 → link up 后再等 50 ms 复检；失败重试 2 轮（含关轨 1 s 后重上电）。
+
+EDK2 现状：100 ms + 1 s 轮询，缺少重试。
+
+### 可以整体省略
+
+`pcie3` PHY 与 `Pcie30PhyLib`（RK3588S 的 DTS 里根本没有该节点）、`suspend-add-ms`、hot-reset、RASDES。
+
 ## 二、电源 / 充电
 
 ### 必须在 UEFI 里驱动（否则起不来 / 掉电）
