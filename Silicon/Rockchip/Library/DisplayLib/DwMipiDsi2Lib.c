@@ -697,10 +697,23 @@ static void dw_mipi_dsi2_ipi_color_coding_cfg(struct dw_mipi_dsi2 *dsi2)
 	case MIPI_DSI_FMT_RGB565:
 		color_depth = IPI_DEPTH_5_6_5_BITS;
 		break;
+	case MIPI_DSI_FMT_RGB101010:
+		color_depth = IPI_DEPTH_10_BITS;
+		break;
 	case MIPI_DSI_FMT_RGB888:
 	default:
 		color_depth = IPI_DEPTH_8_BITS;
 		break;
+	}
+
+	//
+	// 原厂 dw-mipi-dsi2-rockchip.c:728-729：DSC 使能时 IPI 深度**强制 8bit**
+	// （DSC 码流本身是 8bpp，与面板的 10bpc 原始像素深度无关）。
+	// 移植版漏了这一行 —— 本板是 RGB101010 + DSC，不强制就会用 10bit 去解释
+	// 8bpp 的码流，直接花屏或黑屏。
+	//
+	if (dsi2->dsc_enable) {
+		color_depth = IPI_DEPTH_8_BITS;
 	}
 
 	val = IPI_DEPTH(color_depth) |

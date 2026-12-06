@@ -133,6 +133,11 @@ enum mipi_dsi_pixel_format {
 	MIPI_DSI_FMT_RGB666,
 	MIPI_DSI_FMT_RGB666_PACKED,
 	MIPI_DSI_FMT_RGB565,
+	//
+	// Rockchip 扩展：10bit 面板。原厂 include/drm/drm_mipi_dsi.h:153 同样是
+	// 紧跟在 RGB565 之后的第 5 个值，编号保持一致。
+	//
+	MIPI_DSI_FMT_RGB101010,
 };
 
 #define DSI_DEV_NAME_SIZE		20
