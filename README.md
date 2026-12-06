@@ -1,0 +1,50 @@
+```
+# mu-rk3588
+
+RK3588（首个目标：讯飞 SU30 Pro 平板）UEFI 固件，**基于 Project Mu**，从 edk2-rk3588 变基而来。
+
+> 状态：**静态骨架（M0）**。尚未编译、未上真机。未验证之处均标 TODO。
+
+## 为什么变基到 MU
+
+| 维度 | edk2-rk3588（原） | Project Mu（本仓库） |
+|---|---|---|
+| WOA 体验层 | 裸 BDS | `MsGraphicsPkg` 启动画面、`PcBdsPkg` 启动策略、`MsWheaPkg`、`MfciPkg`、`AdvLoggerPkg` |
+| 构建系统 | BaseTools + make | `stuart`（Python） |
+| ARM SEC | `ArmPlatformPkg/PeilessSec` | **同一个模块**（已核实） |
+
+**关键结论：MU 与 edk2-rk3588 用的是同一个 ARM SEC 模块**（`ArmPlatformPkg/PeilessSec/PeilessSec.inf`），
+见 `docs/BL33_HANDOFF.md`。BL33 交接契约因此不变，变基代价在**构建系统与平台包结构**，不在启动链。
+
+## 布局
+
+```
+mu-rk3588/
+├── Platforms/Rk3588Pkg/           # 平台包（板无关）
+│   ├── Rk3588Pkg.dsc / .dec / .fdf
+│   ├── PlatformBuild.py           # stuart 入口（骨架）
+│   └── Library/Rk3588PlatformLib/ # 板级占位（Firefly 参考板，待替换）
+├── Silicon/Rockchip/              # SoC 层，从 edk2-rockchip 复制（65 个 .inf）
+├── docs/                          # PLAN / PORTING / BL33_HANDOFF
+├── ci/                            # 构建容器（x86_64）
+└── tools/check_static.py          # 静态一致性校验
+```
+
+## 约束（不可变）
+
+1. **不改 U-Boot** — 走现成 `boot_fit` + `bootm`
+2. **不碰 SPI NOR** — 固件放 eMMC 的 Android 分区
+3. **Android GPT 不变** — 只替换 `boot` 分区内容
+4. **不编译** — 本机 aarch64，构建须在 x86_64 容器
+
+## 已接受的后果
+
+- **efivars 不持久**：NV 在 RAM（0x900000），每次重启重新格式化
+- **无 TPM**：MU 当前无 fTPM，Win11 需绕过检查
+- **显示未解决**：SU30 Pro 为 3024×2016 DSC 双通道 DSI，原双通道代码被 `#if 0` 掉
+
+## 校验
+
+```bash
+python3 tools/check_static.py
+```

@@ -1,0 +1,15 @@
+## @file
+# Rk3588Pkg — 平台包（RK3588 参考平台）
+#
+# 由 edk2-rk3588 (edk2-rockchip) 变基到 Project Mu。
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  DEC_SPECIFICATION = 0x00010005
+  PACKAGE_NAME      = Rk3588Pkg
+  PACKAGE_GUID      = 3a1f8c2e-7b4d-4e19-9c55-6d2b8f0a1c73
+  PACKAGE_VERSION   = 0.1
+
+[Includes]
+  Include
