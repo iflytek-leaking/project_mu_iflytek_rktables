@@ -43,6 +43,17 @@ mu-rk3588/
 - **无 TPM**：MU 当前无 fTPM，Win11 需绕过检查
 - **显示未解决**：SU30 Pro 为 3024×2016 DSC 双通道 DSI，原双通道代码被 `#if 0` 掉
 
+## 部署（零写入优先）
+
+`fastboot boot edk2.fit` 已验证可行（U-Boot 的 `cb_boot` → `bootm` → `boot_fit`），
+**全程不写任何分区**。详见 `docs/DEPLOY.md`。
+
+## 设备包
+
+`Platforms/Rk3588Pkg/Device/iflytek-su30pro/` — 目录结构对齐 Project Aloha 的
+`Device/<brand>-<codename>/` 约定，但**不含** `Binaries/`/`PatchedBinaries/`
+（RK3588 没有可利用的厂商预编译 UEFI 驱动）。
+
 ## 校验
 
 ```bash
