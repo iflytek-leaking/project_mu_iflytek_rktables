@@ -977,12 +977,6 @@ static int dw_mipi_dsi2_connector_init(ROCKCHIP_CONNECTOR_PROTOCOL *conn, DISPLA
 	CONNECTOR_STATE *conn_state = &state->ConnectorState;
 	CRTC_STATE *cstate = &state->CrtcState;
 	struct dw_mipi_dsi2 *dsi2 = DW_MIPI_DSI2_FROM_CONNECTOR_PROTOCOL(conn);
-#if 0
-	struct rockchip_phy *phy = NULL;
-	struct udevice *phy_dev;
-	struct udevice *dev;
-	int ret;
-#endif
 
 	conn_state->OutputMode = ROCKCHIP_OUT_MODE_P888;
 	conn_state->ColorSpace = V4L2_COLORSPACE_DEFAULT;
@@ -993,47 +987,41 @@ static int dw_mipi_dsi2_connector_init(ROCKCHIP_CONNECTOR_PROTOCOL *conn, DISPLA
 		conn_state->hold_mode = true;
 	}
 
-#if 0
-	if (dsi2->lanes > 4) {
-		ret = uclass_get_device_by_name(UCLASS_DISPLAY,
-						"dsi@fde30000",
-						&dev);
-		if (ret)
-			return ret;
-
-		dsi2->slave = dev_get_priv(dev);
-		if (!dsi2->slave)
+	//
+	// Dual-channel DSI (e.g. 3024x2016 panel on SU30 Pro: 8 lanes = 4 + 4).
+	//
+	// The U-Boot original used uclass lookups (uclass_get_device_by_name /
+	// dev_get_priv) which do not exist in EDK2. Here both DSI2 controllers are
+	// statically described by mRk3588MipiDsi[], so the slave is simply the
+	// other entry. The slave instance is fully initialised at panel protocol
+	// registration time (see DsiPanelRegistrationEventHandler).
+	//
+	if (dsi2->lanes > 4 && !dsi2->master) {
+		if (dsi2->slave == NULL) {
+			DEBUG ((DEBUG_ERROR, "%a: dual-channel requested but slave not linked\n", __FUNCTION__));
 			return -ENODEV;
+		}
 
-		dsi2->slave->master = dsi2;
 		dsi2->lanes /= 2;
 
 		dsi2->slave->auto_calc_mode = dsi2->auto_calc_mode;
-		dsi2->slave->lanes = dsi2->lanes;
-		dsi2->slave->format = dsi2->format;
-		dsi2->slave->mode_flags = dsi2->mode_flags;
-		dsi2->slave->channel = dsi2->channel;
+		dsi2->slave->lanes          = dsi2->lanes;
+		dsi2->slave->format         = dsi2->format;
+		dsi2->slave->mode_flags     = dsi2->mode_flags;
+		dsi2->slave->channel        = dsi2->channel;
+
 		conn_state->OutputFlags |=
 				ROCKCHIP_OUTPUT_DUAL_CHANNEL_LEFT_RIGHT_MODE;
 		if (dsi2->data_swap)
 			conn_state->OutputFlags |= ROCKCHIP_OUTPUT_DATA_SWAP;
 
 		conn_state->OutputInterface |= VOP_OUTPUT_IF_MIPI1;
-
-		ret = uclass_get_device_by_phandle(UCLASS_PHY, dev,
-						   "phys", &phy_dev);
-		if (ret)
-			return -ENODEV;
-
-		phy = (struct rockchip_phy *)dev_get_driver_data(phy_dev);
-		if (!phy)
-			return -ENODEV;
-
-		dsi2->slave->dcphy.phy = phy;
-		if (phy->funcs && phy->funcs->init)
-			return phy->funcs->init(phy);
+	} else if (dsi2->master != NULL) {
+		//
+		// The slave follows the master's lane split; nothing else to set up.
+		//
+		dsi2->lanes = dsi2->master->lanes;
 	}
-#endif
 
 	dw_mipi_dsi2_get_dsc_params_from_sink(dsi2);
 
@@ -1610,6 +1598,44 @@ DsiPanelRegistrationEventHandler (
 				CopyMem (&dsi2->connector, &mDwMipiDsi2ConnectorOps, sizeof (ROCKCHIP_CONNECTOR_PROTOCOL));
 
 				dw_mipi_dsi2_child_post_bind(dsi2);
+
+				//
+				// Dual-channel DSI (panel lanes > 4, e.g. 8 = 4 + 4).
+				// Link the other DSI2 controller as slave so that
+				// dw_mipi_dsi2_connector_init() can split the lanes and set
+				// ROCKCHIP_OUTPUT_DUAL_CHANNEL_LEFT_RIGHT_MODE.
+				// The slave is driven through the master (pre_enable/enable/
+				// disable/post_disable all recurse), so it gets no connector
+				// protocol of its own.
+				//
+				if (DsiPanel->DsiLanes > 4) {
+					struct dw_mipi_dsi2  *Slave = NULL;
+					UINTN                 SlaveIndex;
+
+					for (SlaveIndex = 0; SlaveIndex < ARRAY_SIZE (mRk3588MipiDsi); SlaveIndex++) {
+						if (SlaveIndex == Index) {
+							continue;
+						}
+						if (mRk3588MipiDsi[SlaveIndex].id != dsi2->id) {
+							Slave = &mRk3588MipiDsi[SlaveIndex];
+						}
+						break;
+					}
+
+					if (Slave == NULL) {
+						DEBUG ((DEBUG_ERROR, "%a: dual-channel requested but no slave DSI2 found\n",
+							__FUNCTION__));
+					} else {
+						Slave->Signature        = DW_MIPI_DSI2_SIGNATURE;
+						Slave->dcphy.phy        = rockchip_phy_by_id (Slave->id);
+						Slave->RockchipDsiPanel = DsiPanel;
+						Slave->master           = dsi2;
+						dsi2->slave             = Slave;
+						CopyMem (&Slave->connector, &mDwMipiDsi2ConnectorOps,
+							sizeof (ROCKCHIP_CONNECTOR_PROTOCOL));
+						dw_mipi_dsi2_child_post_bind (Slave);
+					}
+				}
 
 				Status = gBS->InstallMultipleProtocolInterfaces (
 						&Handle,
