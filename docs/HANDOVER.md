@@ -81,7 +81,7 @@ mu-rk3588/
 | D9 | **充电芯片一律不写** | 安全红线；`sc8551` 误开 regulation 会 VBUS 直灌 VBAT |
 | D10 | 裁掉 SD 驱动 | 无卡槽，且 `RkSdmmcDxe` 抢 GPIO0_A4（霍尔中断） |
 | D11 | 设备包接入平台 DSC | 单一来源：板级身份只在设备包 |
-| D12 | ACPI 照搬 ROCK5B 的 .inf | `include()<BR><BR> 搜索路径依赖 BaseTools 细节，不 build 无法确认 |
+| D12 | ACPI 照搬 ROCK5B 的 .inf | `include()` 搜索路径依赖 BaseTools 细节，不 build 无法确认 |
 | D13 | **用 RK3588S 基线** | RK3588 全功能版会带 PCIe3 幽灵设备、多一个不存在的 DWC3 |
 
 ## 6. 实现清单
@@ -90,18 +90,18 @@ mu-rk3588/
 
 | 类别 | 内容 |
 |---|---|
-| SoC 修正 | eMMC ATCTRL + DLL 超时 500ms、HS400 关闭、PCIe seg3、WiFi poweren、ComboPhy <BR><BR>force_det_out<BR><BR>、双通道 DSI 恢复 |
+| SoC 修正 | eMMC ATCTRL + DLL 超时 500ms、HS400 关闭、PCIe seg3、WiFi poweren、ComboPhy `force_det_out`、双通道 DSI 恢复 |
 | 板级 | PCIe PERST/rail 按 v11 DTS、SD 裁剪、FDT 门控、显示连接器、ComboPhy 模式、RTC 总线、I2C 从机 |
-| ACPI | Dsdt.asl（15 条 include）+ AcpiTables.inf + <BR><BR>PcdConfigTableMode<BR><BR> 修复 |
+| ACPI | Dsdt.asl（15 条 include）+ AcpiTables.inf + `PcdConfigTableMode` 修复 |
 | 输入 | AdcKeysDxe（538 行，桩编译零告警） |
-| 工具 | <BR><BR>check_static<BR><BR> / <BR><BR>check_board_pcds<BR><BR> / <BR><BR>check_dsc_fdf<BR><BR> / <BR><BR>make_fit.sh<BR><BR> |
+| 工具 | `check_static` / `check_board_pcds` / `check_dsc_fdf` / `make_fit.sh` |
 | 文档 | 15 份，含 BL33 交接契约、M1 判定图、原厂驱动研究、PCD 审计、构建 runbook |
 
 ### 未完成
 
 | 项 | 阻塞点 |
 |---|---|
-| **编译** | 需要一台装了 <BR><BR>mono<BR><BR> 的机器 |
+| **编译** | 需要一台装了 `mono` 的机器 |
 | **M1 串口 banner** | 需要构建产物 + 真机 |
 | 面板点亮 | 需要 M1 + 面板 datasheet（VSP/VSN 顺序） |
 | Windows 启动 | 需要 ACPI 补全 + 无 TPM（Win11 需绕过） |
@@ -113,31 +113,31 @@ mu-rk3588/
 
 | # | 项 | 默认值 | 后果 |
 |---|---|---|---|
-| 1 | `PcdDisplayConnectors<BR><BR> | <BR><BR>{0x0}<BR><BR> | mask=0 → 所有显示驱动 <BR><BR>EFI_UNSUPPORTED<BR><BR> |
-| 2 | `PcdComboPhy*ModeDefault<BR><BR> | <BR><BR>0<BR><BR> | 非 PCIe → PCIe 起不来 |
-| 3 | `RK_SD_ENABLE<BR><BR> | <BR><BR>TRUE<BR><BR> | 抢 GPIO0_A4（霍尔中断） |
-| 4 | `PcdDwcSdhciDisableHs400<BR><BR> | <BR><BR>FALSE<BR><BR> | 本板只有 HS200 |
-| 5 | `PcdConfigTableModeDefault<BR><BR> | <BR><BR>0<BR><BR> | **ACPI 表永不安装** |
-| 6 | `PcdI2cSlaveAddresses<BR><BR> | <BR><BR>{0x0}<BR><BR> | 枚举出地址 0 的假 I2C 设备 |
-| 7 | `RK_PCA95XX_ENABLE<BR><BR> | 未定义 | 被 <BR><BR>!if<BR><BR> 引用 → 构建必炸 |
+| 1 | `PcdDisplayConnectors` | `{0x0}` | mask=0 → 所有显示驱动 `EFI_UNSUPPORTED` |
+| 2 | `PcdComboPhy*ModeDefault` | `0` | 非 PCIe → PCIe 起不来 |
+| 3 | `RK_SD_ENABLE` | `TRUE` | 抢 GPIO0_A4（霍尔中断） |
+| 4 | `PcdDwcSdhciDisableHs400` | `FALSE` | 本板只有 HS200 |
+| 5 | `PcdConfigTableModeDefault` | `0` | **ACPI 表永不安装** |
+| 6 | `PcdI2cSlaveAddresses` | `{0x0}` | 枚举出地址 0 的假 I2C 设备 |
+| 7 | `RK_PCA95XX_ENABLE` | 未定义 | 被 `!if` 引用 → 构建必炸 |
 
 **规律：edk2-rockchip 的功能开关几乎都在板级 PCD/宏上，默认值几乎都是"关"。**
-在参考板上是对的（它们都显式设了），换新板全部失效。所以有了 <BR><BR>check_board_pcds.py<BR><BR>。
+在参考板上是对的（它们都显式设了），换新板全部失效。所以有了 `check_board_pcds.py`。
 
 ## 8. 工具
 
-<BR><BR><BR>bash
+``bash
 ./tools/run_checks.sh     # 三个校验器一次跑完（当前 0 error / 0 warning）
 tools/make_fit.sh FV DTB   # 打 FIT + 打印部署命令
-<BR><BR><BR>
+``
 
 ## 9. 下一步怎么做
 
-1. 找一台装 <BR><BR>mono-runtime acpica-tools device-tree-compiler<BR><BR> 的机器
-2. 照 <BR><BR>docs/BUILD_RUNBOOK.md<BR><BR> 走（8 个已知会炸的点都列了）
-3. 出 FV 后 <BR><BR>tools/make_fit.sh<BR><BR> → <BR><BR>fastboot boot<BR><BR>（零写入）
-4. 串口 1500000 8N1 看 <BR><BR>UEFI firmware (version ...)<BR><BR>
-5. 卡住时查 <BR><BR>docs/BRINGUP_M1.md<BR><BR> 的"现象 → 定位"表
+1. 找一台装 `mono-runtime acpica-tools device-tree-compiler` 的机器
+2. 照 `docs/BUILD_RUNBOOK.md` 走（8 个已知会炸的点都列了）
+3. 出 FV 后 `tools/make_fit.sh` → `fastboot boot`（零写入）
+4. 串口 1500000 8N1 看 `UEFI firmware (version ...)`
+5. 卡住时查 `docs/BRINGUP_M1.md` 的"现象 → 定位"表
 
 ## 10. 风险与未知
 
@@ -145,25 +145,25 @@ tools/make_fit.sh FV DTB   # 打 FIT + 打印部署命令
 |---|---|
 | **从未编译** | DSC 语法、库映射、依赖解析都可能有问题 |
 | **从未上机** | 交接契约虽然源码验证过，但真机行为未验证 |
-| 原厂 BL31 | 我们没换 BL31。若它不支持 SCMI voltage domain，<BR><BR>CPU clock preset=MAX<BR><BR> 可能有问题（见 PCD 审计表 5） |
+| 原厂 BL31 | 我们没换 BL31。若它不支持 SCMI voltage domain，`CPU clock preset=MAX` 可能有问题（见 PCD 审计表 5） |
 | 面板上电顺序 | Linux 是四路同时上电，是否满足 datasheet 未知 |
 | 显示未点亮 | 双通道代码已恢复但未验证 |
-| 无 TPM | Win11 需绕过；<BR><BR>sc8551<BR><BR> 也不能碰 |
+| 无 TPM | Win11 需绕过；`sc8551` 也不能碰 |
 
 ## 11. 文档索引
 
 | 文档 | 内容 |
 |---|---|
-| <BR><BR>docs/PLAN.md<BR><BR> | 总计划与阶段 |
-| <BR><BR>docs/BL33_HANDOFF.md<BR><BR> | 启动交接契约（源码级证据） |
-| <BR><BR>docs/BRINGUP_M1.md<BR><BR> | 静默 vs banner 的判定图 |
-| <BR><BR>docs/BUILD_RUNBOOK.md<BR><BR> | 首次构建步骤 + 8 个坑 |
-| <BR><BR>docs/DECISIONS.md<BR><BR> | D1–D13 完整记录 |
-| <BR><BR>docs/VENDOR_FINDINGS.md<BR><BR> | 四大外设域的移植结论 |
-| <BR><BR>docs/PCD_AUDIT.md<BR><BR> | 板级 PCD 全量审计 |
-| <BR><BR>docs/PERIPHERALS.md<BR><BR> | 器件 → 驱动映射表 |
-| <BR><BR>docs/DEPLOY.md<BR><BR> | 零写入部署路径 |
-| <BR><BR>docs/D5_FDT_VS_ACPI.md<BR><BR> | 为什么放弃 FDT |
-| <BR><BR>docs/MU_CONVENTIONS.md<BR><BR> | MU 平台约定摘要 |
-| <BR><BR>docs/BUILD_HOST.md<BR><BR> | 构建主机评估（含实测） |
-| <BR><BR>docs/PORTING.md<BR><BR> | 迁移清单与外部依赖 |
+| `docs/PLAN.md` | 总计划与阶段 |
+| `docs/BL33_HANDOFF.md` | 启动交接契约（源码级证据） |
+| `docs/BRINGUP_M1.md` | 静默 vs banner 的判定图 |
+| `docs/BUILD_RUNBOOK.md` | 首次构建步骤 + 8 个坑 |
+| `docs/DECISIONS.md` | D1–D13 完整记录 |
+| `docs/VENDOR_FINDINGS.md` | 四大外设域的移植结论 |
+| `docs/PCD_AUDIT.md` | 板级 PCD 全量审计 |
+| `docs/PERIPHERALS.md` | 器件 → 驱动映射表 |
+| `docs/DEPLOY.md` | 零写入部署路径 |
+| `docs/D5_FDT_VS_ACPI.md` | 为什么放弃 FDT |
+| `docs/MU_CONVENTIONS.md` | MU 平台约定摘要 |
+| `docs/BUILD_HOST.md` | 构建主机评估（含实测） |
+| `docs/PORTING.md` | 迁移清单与外部依赖 |
