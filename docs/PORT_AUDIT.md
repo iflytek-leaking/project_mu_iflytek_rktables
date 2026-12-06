@@ -113,6 +113,33 @@ Debug 构建会直接挂住。本文件记录对 B 类的系统排查。
 - <BR><BR>host_softrst<BR><BR> 少了 APB 复位（原厂有 <BR><BR>reset_control_assert<BR><BR>，UEFI 侧没有 reset framework，需直接动 CRU）
 - PHY clk_type 两段式、<BR><BR>DSP_BG 0x80000000<BR><BR>、standby/cfg_done 顺序：需真机确认
 
+## PCIe 复位极性三方验证（第 35 轮）
+
+**疑点**：板级 DTS 把两个 PCIe reset 都声明成 <BR><BR>GPIO_ACTIVE_HIGH<BR><BR>
+（SSD <BR><BR>ssd-v11.dts:233<BR><BR>、WiFi <BR><BR>v11.dtsi:1729<BR><BR>），
+而我们代码按上游通用约定 <BR><BR>GpioPinWrite(pin, !Enable)<BR><BR> 写物理电平。
+表面看极性相反。
+
+**三方证据**：
+
+| 参照 | 写法 | 结论 |
+|---|---|---|
+| 内核 <BR><BR>pcie-dw-rockchip.c:788/810/824<BR><BR> | 逻辑 0 = 进复位，**1 = 释放**（写 1 之后才训链） | 驱动的逻辑约定是**反常**的（通常 1=asserted） |
+| DTS <BR><BR>GPIO_ACTIVE_HIGH<BR><BR> | 逻辑 1 → 物理高 | 恰好把驱动的反常约定**抵消**回标准 PERST# 物理行为 |
+| U-Boot <BR><BR>pcie_dw_rockchip.c:527<BR><BR> | <BR><BR>dm_gpio_set_value(&rst_gpio, 1)<BR><BR> 后训链 | 与内核一致 |
+| EDK2（本仓库） | assert → 物理 LOW，deassert → 物理**高**，训链前最终态 = 高 | **与两份参照的最终物理状态一致** ✅ |
+
+**结论**：<BR><BR>ACTIVE_HIGH<BR><BR> 是配合内核驱动"1=释放"的约定，不是板子反接。
+我们按物理电平直写，正确。**不是 bug。**
+
+**附带发现**：
+
+- WiFi（seg4）在内核 DTS 里 <BR><BR>max-link-speed = <1><BR><BR>（限 Gen1）；
+  EDK2 按映射表以 Gen2 为目标训练。Gen1-only 设备会自动降速协商，安全。
+  U-Boot 里**没有本板 DTS**（原厂没在 U-Boot 起过这块板的 PCIe），内核是唯一参照。
+- SSD 供电 <BR><BR>vcc2v5_pcie20<BR><BR> 的 <BR><BR>startup-delay-us = 5000<BR><BR>
+  被链路训练前的 100ms stall 覆盖（<BR><BR>PciHostBridgeInit.c:699<BR><BR>），时序满足。
+
 ## 未覆盖
 
 - <BR><BR>RK3588Dxe/Display.c<BR><BR> 的 20 个断言只抽查了与模式相关的部分
