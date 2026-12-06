@@ -35,6 +35,24 @@ Debug 构建会直接挂住。本文件记录对 B 类的系统排查。
 | **不支持旋转** | <BR><BR>LcdGraphicsOutputDxe.c:754-756<BR><BR>（<BR><BR>Rotation != 0<BR><BR> → <BR><BR>ASSERT(FALSE)<BR><BR>） | 若面板物理方向需要 90°，只能改代码或改 PCD，不能靠配置 |
 | 只支持 VP2 | <BR><BR>同上 + Vop2Dxe<BR><BR> | 多屏场景受限（本板单屏，无影响） |
 
+## PCIe / SDHCI 审计结果（无 B 类问题）
+
+| 检查点 | 位置 | 结论 |
+|---|---|---|
+| <BR><BR>ASSERT (PcieNum < NUM_PCIE_CONTROLLER)<BR><BR>、<BR><BR>MuxNum < 3/2<BR><BR> | <BR><BR>PciHostBridgeInit.c:205-216<BR><BR> | 数组边界，安全 |
+| <BR><BR>LinkSpeedWidthMap[NUM_MODES][NUM_SEGMENTS]<BR><BR> | 同上 544-570 | **5 模式 × 5 段全部有值**（Speed 2/3，Width 1/2），<BR><BR>EFI_UNSUPPORTED<BR><BR> 分支不可达 |
+| <BR><BR>Segment >= NUM_SEGMENTS<BR><BR> | 同上 604 | 参数校验 |
+| 段枚举 | <BR><BR>PciHostBridgeLib.c:171<BR><BR> | 有 <BR><BR>IsPcieNumEnabled()<BR><BR> 门控，不存在的控制器会被跳过（RK3588S 少几个控制器是安全的） |
+| **seg3 使能条件** | <BR><BR>PciHostBridgeInit.c:126-131<BR><BR> | <BR><BR>PcdComboPhy2Mode == PCIE<BR><BR> —— 我们已设 ✅ |
+| **seg4 使能条件** | 同上 133-135 | <BR><BR>PcdComboPhy0Mode == PCIE<BR><BR> —— 我们已设 ✅ |
+| SDHCI 断言 | <BR><BR>DwcSdhciDxe.c:122,298,307<BR><BR> | Slot==0 / 协议安装，不变量 |
+| eMMC 时钟分频表 | <BR><BR>DwcSdhciPlatformLib.c:29-44<BR><BR> | 覆盖 200/150/100/50/24MHz 档，HS200 走第一档 |
+| PCIe 速率 | <BR><BR>PciSetupLinkSpeed<BR><BR> | 支持 Gen2/Gen3 切换；WiFi 要求 Gen1 时链路自然回落到 Gen1，无强制封顶 |
+
+> 附带确认：PCIe 段是否启用来由 PCD 决定，而**这些 PCD 的默认值恰恰是"关闭"**
+> （<BR><BR>PcdComboPhy*ModeDefault = 0<BR><BR>）——这正是前面 PCD 审计抓到的第 2 个静默失败。
+> 两处审计互相印证。
+
 ## 未覆盖
 
 - <BR><BR>RK3588Dxe/Display.c<BR><BR> 的 20 个断言只抽查了与模式相关的部分
