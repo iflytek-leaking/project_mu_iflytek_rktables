@@ -280,12 +280,20 @@ PcieIoInit (
   )
 {
   /* Set reset and power IO to gpio output mode */
-  if (Segment == PCIE_SEGMENT_PCIE20L2) {
-    // M.2 M Key
-    /* reset */
+  if (Segment == PCIE_SEGMENT_PCIE20L1) {
+    //
+    // SU30 Pro SSD (pcie2x1l1):
+    //   PERST# = GPIO1_A7, rail vcc2v5_pcie20 = GPIO3_C3
+    //
+    GpioPinSetDirection (1, GPIO_PIN_PA7, GPIO_PIN_OUTPUT);
+    GpioPinSetDirection (3, GPIO_PIN_PC3, GPIO_PIN_OUTPUT);
+  } else if (Segment == PCIE_SEGMENT_PCIE20L2) {
+    //
+    // SU30 Pro WiFi (pcie2x1l2):
+    //   PERST# = GPIO3_D1, poweren = GPIO0_C7
+    //
     GpioPinSetDirection (3, GPIO_PIN_PD1, GPIO_PIN_OUTPUT);
-    /* vcc3v3_pcie20 */
-    GpioPinSetDirection (1, GPIO_PIN_PD7, GPIO_PIN_OUTPUT);
+    GpioPinSetDirection (0, GPIO_PIN_PC7, GPIO_PIN_OUTPUT);
   }
 }
 
@@ -296,9 +304,12 @@ PciePowerEn (
   BOOLEAN  Enable
   )
 {
-  if (Segment == PCIE_SEGMENT_PCIE20L2) {
-    /* vcc3v3_pcie20 */
-    GpioPinWrite (1, GPIO_PIN_PD7, Enable);
+  if (Segment == PCIE_SEGMENT_PCIE20L1) {
+    /* vcc2v5_pcie20 (SSD) */
+    GpioPinWrite (3, GPIO_PIN_PC3, Enable);
+  } else if (Segment == PCIE_SEGMENT_PCIE20L2) {
+    /* WiFi poweren */
+    GpioPinWrite (0, GPIO_PIN_PC7, Enable);
   }
 }
 
@@ -309,7 +320,9 @@ PciePeReset (
   BOOLEAN  Enable
   )
 {
-  if (Segment == PCIE_SEGMENT_PCIE20L2) {
+  if (Segment == PCIE_SEGMENT_PCIE20L1) {
+    GpioPinWrite (1, GPIO_PIN_PA7, !Enable);
+  } else if (Segment == PCIE_SEGMENT_PCIE20L2) {
     GpioPinWrite (3, GPIO_PIN_PD1, !Enable);
   }
 }

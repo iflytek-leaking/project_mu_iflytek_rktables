@@ -77,3 +77,12 @@
 - 显示电源链（M4）与充电无关，**保留**
 - eMMC / PCIe / 显示依赖的是 RK806 的 always-on 轨，与充电芯片无关，**不受影响**
 
+
+## D10 — 裁掉 SD 驱动
+
+**状态**：已实施
+**理由**：原厂 DTS 里 `&sdmmc` 从未 enable（本板无卡槽）；
+而 `RkSdmmcDxe` 的卡检测固定绑 `GPIO0_A4`，那是霍尔传感器的中断脚。
+**做法**：在 `Rk3588Pkg.dsc` 的 `[Defines]` 里 `DEFINE RK_SD_ENABLE = FALSE`，
+让 `RkSdmmcDxe` 与 `DwMmcHcDxe` 都不进 FV —— 不改共享的 .inc 文件。
+

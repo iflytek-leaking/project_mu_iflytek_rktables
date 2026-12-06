@@ -23,6 +23,13 @@
   DEFINE RK3588_GMAC_ENABLE      = FALSE
   DEFINE RK_RTC8563_ENABLE       = FALSE
 
+  #
+  # D10: SU30 Pro 没有 SD 卡槽（原厂 DTS 里 &sdmmc 从未 enable）。
+  # 而且 RkSdmmcDxe 的卡检测固定绑在 GPIO0_A4 —— 本板那是霍尔传感器中断。
+  # 关掉这个宏即可让 RkSdmmcDxe / DwMmcHcDxe 都不进 FV，无需改动共享的 .inc 文件。
+  #
+  DEFINE RK_SD_ENABLE            = FALSE
+
 !include Silicon/Rockchip/RK3588/RK3588Platform.dsc.inc
 
 [LibraryClasses.common]
@@ -34,6 +41,12 @@
   gRockchipTokenSpaceGuid.PcdPlatformVendorName|"iFlytek"
   gRockchipTokenSpaceGuid.PcdFamilyName|"RK3588"
   gRockchipTokenSpaceGuid.PcdDeviceTreeName|"rk3588s-su30pro"
+
+  #
+  # eMMC：原厂 DTS 只启用 HS200@200MHz，没有 hs400 节点。
+  # edk2-rockchip 默认打开 HS400，本板必须先关掉才能验证。
+  #
+  gRockchipTokenSpaceGuid.PcdDwcSdhciDisableHs400|TRUE
 
   #
   # 关键地址（与 U-Boot boot_fit 对齐）
