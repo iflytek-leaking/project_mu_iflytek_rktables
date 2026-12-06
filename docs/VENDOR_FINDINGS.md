@@ -163,6 +163,30 @@ AFBC、缩放、writeback、PSR、VRR、TE 中断、panel sysfs。
 面板**双通道绑定**，单路 DSI 跑不通，所以最小路径是「双通道 + DSC 一起上」；
 但可以先把 PPS 换成 `8bit_3x`（v11.dtsi:412）降低速率压力，先验证链路通不通。
 
+### 一个容易踩的编号陷阱：PWMLib 的 "controller" 不是 DTS 的 pwmN
+
+`Silicon/Rockchip/Include/Library/PWMLib.h` 里：
+
+```c
+enum PWM_CONTROLLER_ID { PWM_CONTROLLER0, PWM_CONTROLLER1, PWM_CONTROLLER2, PWM_CONTROLLER3 };
+enum PWM_CHANNEL_ID    { PWM_CHANNEL0, PWM_CHANNEL1, PWM_CHANNEL2, PWM_CHANNEL3 };
+```
+
+**"Controller" 指的是寄存器组（bank），不是 DTS 里的 pwm 编号**：
+
+| ControllerID | 基址 | 覆盖的 DTS 节点 |
+|---|---|---|
+| 0 | `0xfd8b0000` | pwm0–pwm3 |
+| 1 | `0xfebd0000` | **pwm4–pwm7** |
+| 2 | `0xfebe0000` | pwm8–pwm11 |
+| 3 | `0xfebf0000` | pwm12–pwm15 |
+
+所以本板的背光 **pwm6 = ControllerID 1 + ChannelID 2**
+（`0xfebd0000 + 2×0x10 = 0xfebd0020`，与 DTS 的 `pwm6: pwm@febd0020` 完全对应）。
+
+如果误以为 ControllerID 就是 6，`mPwmControllerBase[6]` 会**越界读**
+（表长 `PWM_MAX_CONTROLLER_NUM = 4`），拿到垃圾基址后往任意地址写寄存器。
+
 ### 与 EDK2 的关系
 
 原厂 `dw-mipi-dsi2-rockchip.c`（2065 行）的 `dsc_enable / slice_width / version_major` 等字段
