@@ -195,7 +195,11 @@ EmmcSdMmcNotifyPhase (
         EMMC_DLL_CTRL_INCREMENT_DEFAULT | EMMC_DLL_CTRL_START
         );
 
-      for (i = 0; i < 500; i++) {
+      //
+      // Vendor (sdhci-of-dwcmshc.c) waits up to 500 ms for the DLL lock.
+      // The original 500 x 1us = 0.5 ms was far too short on RK3588S.
+      //
+      for (i = 0; i < 5000; i++) {
         Value = MmioRead32 (EMMC_DLL_STATUS0);
         if (Value & EMMC_DLL_STATUS0_DLL_LOCK &&
             !(Value & EMMC_DLL_STATUS0_DLL_TIMEOUT))
@@ -203,8 +207,13 @@ EmmcSdMmcNotifyPhase (
           break;
         }
 
-        gBS->Stall (1);
+        gBS->Stall (100);
       }
+
+      //
+      // Vendor: after the DLL locks, ATCTRL (0x540) must be written.
+      //
+      MmioWrite32 (EMMC_ATCTRL, 0x001D0000);
 
       TxClkTapNum = EMMC_DLL_TXCLK_TAPNUM_DEFAULT;
 

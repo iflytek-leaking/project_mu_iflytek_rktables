@@ -79,6 +79,15 @@ InitComPhyConfig (
         MmioWrite32 (PHP_GRF_BASE + PHP_GRF_PCIESEL_CON, BIT1 << 16);
       }
 
+      //
+      // RK3588 naneng combphy: force_det_out is required.
+      // Vendor: phy-rockchip-naneng-combphy.c
+      //   val = readl(mmio + (0x19 << 2)); val |= BIT(5); writel(val, ...)
+      //
+      Val  = MmioRead32 (PhyBaseAddr + (0x19 << 2));
+      Val |= BIT5;
+      MmioWrite32 (PhyBaseAddr + (0x19 << 2), Val);
+
       break;
 
     case COMBO_PHY_MODE_SATA:
