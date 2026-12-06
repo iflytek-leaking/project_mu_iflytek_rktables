@@ -1,0 +1,48 @@
+##
+# Rk3588Pkg CI 配置（Stuart / mu_pytool）
+# 说明：本文件是 MU 平台"五件套"之一；当前是最小可用版本。
+##
+{
+    "CompilerPlugin": {
+        "DscPath": "Rk3588Pkg.dsc"
+    },
+    "CharEncodingCheck": {},
+    "DependencyCheck": {
+        "AcceptableDependencies": [
+            "MdePkg/MdePkg.dec",
+            "MdeModulePkg/MdeModulePkg.dec",
+            "EmbeddedPkg/EmbeddedPkg.dec",
+            "ArmPkg/ArmPkg.dec",
+            "ArmPlatformPkg/ArmPlatformPkg.dec",
+            "SecurityPkg/SecurityPkg.dec",
+            "CryptoPkg/CryptoPkg.dec",
+            "NetworkPkg/NetworkPkg.dec",
+            "UefiCpuPkg/UefiCpuPkg.dec",
+            "ShellPkg/ShellPkg.dec",
+            "FatPkg/FatPkg.dec",
+            "MsCorePkg/MsCorePkg.dec",
+            "PcBdsPkg/PcBdsPkg.dec",
+            "MsGraphicsPkg/MsGraphicsPkg.dec",
+            "AdvLoggerPkg/AdvLoggerPkg.dec",
+            "Silicon/Rockchip/RockchipPkg.dec",
+            "Silicon/Rockchip/RK3588/RK3588.dec"
+        ],
+        "AcceptableDependencies-HOST_APPLICATION": [],
+        "IgnoreInf": []
+    },
+    "DscCompleteCheck": {
+        "DscPath": "Rk3588Pkg.dsc",
+        "IgnoreInf": []
+    },
+    "GuidCheck": {
+        "IgnoreGuidName": [],
+        "IgnoreGuidValue": [],
+        "IgnoreFoldersAndFiles": []
+    },
+    "LibraryClassCheck": {
+        "IgnoreLibraryClass": []
+    },
+    "HostUnitTestDscCompleteCheck": {
+        "IgnoreInf": []
+    }
+}

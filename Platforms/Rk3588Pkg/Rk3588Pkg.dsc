@@ -17,7 +17,7 @@
   SUPPORTED_ARCHITECTURES        = AARCH64
   BUILD_TARGETS                  = DEBUG|RELEASE|NOOPT
   SKUID_IDENTIFIER               = DEFAULT
-  FLASH_DEFINITION               = Platforms/Rk3588Pkg/Rk3588Pkg.fdf
+  FLASH_DEFINITION               = Rk3588Pkg/Rk3588Pkg.fdf
 
   # 本平台不构建 TF-A（BL31 沿用 NOR 中既有固件）
   DEFINE RK3588_GMAC_ENABLE      = FALSE
