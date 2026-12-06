@@ -92,8 +92,10 @@ git push -u origin main --tags
 | `check_board_pcds.py` | 板级 PCD 是否覆盖 + 宏是否有定义 + 危险默认值 |
 | `check_dsc_fdf_consistency.py` | 模块是否"DSC 与 FDF 各写一遍"（MU 硬规则） |
 | `check_libclass.py` | 每个模块需要的 LibraryClass 是否都有映射（首次构建失败榜首） |
+| `check_inf_sources.py` | <BR><BR>[Sources]/[Binaries]<BR><BR> 列出的文件是否都存在 |
 
-当前状态：**四个检查全绿**（DSC/FDF 各 29 个模块完全对齐；31 个活跃模块的 43 个库类全部有映射）。
+当前状态：**五个检查全绿**
+（DSC/FDF 模块对齐；活跃模块的库类全部有映射；70 个本地 .inf 的 128 个源文件条目全部存在）。
 
 第二个是本项目踩坑经验的固化。它检查三件事：
 
