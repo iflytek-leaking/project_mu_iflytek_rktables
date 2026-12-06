@@ -54,6 +54,24 @@ MIPI DSI 传显示、SPI 传触摸，是同一颗芯片的两条通路。
 | Binaries/ + PatchedBinaries/ | 改为「读原厂 C 驱动 → 在 EDK2 里重写最小序列」 |
 | 触摸驱动在 Windows 侧 | 相同：UEFI 不驱动触摸 |
 
+## SSD 的存在性：选配变体，不分 v11/v12（第 35 轮核实）
+
+**机器可能带也可能不带 SSD** —— 厂商用 `-ssd` 后缀的 DTS 变体区分：
+
+| 文件 | 内容 |
+|---|---|
+| `rk3588s-tablet-su30pro-v11.dtsi` | 主配置：只有 WiFi（`pcie2x1l2`，combphy0_ps） |
+| `rk3588s-tablet-su30pro-ssd-v11.dts` | SSD 变体：**加** combphy2_psu okay + `&pcie2x1l1`（PERST=GPIO1_A7、`vcc2v5_pcie20`=GPIO3_C3）+ bs21 模组（GPIO3_C1） |
+| `ssd-v12.dts` vs `ssd-v11.dts` | **仅差 include 行**，SSD 配置相同 |
+
+PHY 接线（`rk3588s.dtsi`）：seg3←combphy2_psu（:4679）、seg4←combphy0_ps（:4733），
+与 EDK2 门控（`PCIE20L1←ComboPhy2`、`PCIE20L2←ComboPhy0`）一致。
+
+**固件策略（已实现，无需改）**：seg3 无条件使能 ——
+- 带 SSD：正常训练枚举
+- 不带：训练失败自动跳过，且主 dtsi 里 combphy2 无其他占用，**无误伤**
+
+引脚冲突自查：ssd 变体的 bs21 模组用 `GPIO3_C1`，我们的 PWM6 在 `GPIO4_C1`，不同 bank。
 ## 待补
 
 四个域的深度分析（子智能体产出）：
