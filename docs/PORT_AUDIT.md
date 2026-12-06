@@ -65,6 +65,21 @@ Debug 构建会直接挂住。本文件记录对 B 类的系统排查。
 **三个条件同时满足**（Supported + Usb3State + LaneMux），USBDP PHY 才会真正起来 ——
 又是一个"多个默认值为关、必须全部显式打开"的例子。
 
+## 代码评审：BacklightDxe 的 I2C 与派发
+
+子智能体写的驱动需要复核。重点看两处最容易出错的地方：
+
+| 检查点 | 结果 |
+|---|---|
+| I2C 请求包构造 | <BR><BR>OperationCount=1, Flags=0, [Reg,Value]<BR><BR> —— 与已知可用的 <BR><BR>Pcf8563RealTimeClockLib<BR><BR> 的写路径**逐行一致** ✅ |
+| 异步派发 | <BR><BR>RegisterProtocolNotify(gRockchipI2cMasterProtocolGuid)<BR><BR> 等 I2cDxe（其 depex 是 TRUE，可能后派发）✅ |
+| 多实例筛选 | <BR><BR>LocateHandleBuffer<BR><BR> 遍历全部 master，按 <BR><BR>Bus == 8<BR><BR> 过滤，不假设设备路径 ✅ |
+| 重复触发 | <BR><BR>mBacklightReady / mBacklightFailed<BR><BR> 双标志挡住 stale notification ✅ |
+| 资源释放 | 成功/失败/未找到三条路径都会 <BR><BR>CloseEvent<BR><BR>，末尾 <BR><BR>FreePool(Handles)<BR><BR> ✅ |
+| 失败可诊断 | 找不到 bus 8 时打印"check PcdI2cSlaveAddresses/PcdI2cSlaveBuses" —— 正是最容易漏的那个配置 ✅ |
+
+**结论：未发现缺陷。**这段代码的防御性比一般移植代码高（考虑了 I2cDxe 后派发、stale 事件、多 master 实例）。
+
 ## 未覆盖
 
 - <BR><BR>RK3588Dxe/Display.c<BR><BR> 的 20 个断言只抽查了与模式相关的部分
