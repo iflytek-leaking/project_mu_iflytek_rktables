@@ -54,7 +54,33 @@ mu-rk3588/
 `Device/<brand>-<codename>/` 约定，但**不含** `Binaries/`/`PatchedBinaries/`
 （RK3588 没有可利用的厂商预编译 UEFI 驱动）。
 
-## 校验（三个，都不需要编译）
+
+## 仓库状态与分发
+
+- 分支：`main`
+- 里程碑 tag：`v0.1-skeleton<BR><BR>（静态骨架完成：**未编译、未上机**）
+- 子智能体原始报告归档在 `docs/reports/<BR><BR>
+
+### 没有远端，怎么带走
+
+本仓库当前**没有配置 remote**（无 gh CLI、无 SSH key）。两种方式：
+
+**A. 整体打包（推荐）**
+
+<BR><BR><BR>bash
+git bundle create mu-rk3588.bundle --all
+# 另一台机器：
+git clone mu-rk3588.bundle mu-rk3588
+<BR><BR><BR>
+
+**B. 推自己的远端**
+
+<BR><BR><BR>bash
+git remote add origin <你的仓库地址>
+git push -u origin main --tags
+<BR><BR><BR>
+
+## 校验（四个，都不需要编译）
 
 ```bash
 ./tools/run_checks.sh               # 一次跑完下面三个
