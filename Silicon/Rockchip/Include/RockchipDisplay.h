@@ -25,7 +25,23 @@
 #define VOP_OUTPUT_IF_NUMS    13
 
 #define VOP_PIXEL_CLOCK_MIN  25175
-#define VOP_PIXEL_CLOCK_MAX  600000
+//
+// 注意：这里比较的是 DISPLAY_MODE.OscFreq，也就是**像素时钟**（KHz），
+// 不是 VOP 的输出 dclk_out。两者的关系（原厂 rockchip_drm_vop2.c:7060-7062）：
+//
+//     DSC 使能时： dclk_out = v_pixclk >> 2 / K     （K = 双通道时为 2）
+//     否则：       dclk_out = dclk_core / K
+//
+// RK3588 每个 VP 的 MaxDclk 只有 600 MHz（Vop2Dxe.c:187 等），但 VP **内部**
+// 像素率可以远高于它 —— 例如本板 3024x2016@120Hz + DSC + 双通道：
+//     v_pixclk = 1,187,744 KHz
+//     dclk_out = 1,187,744 / 4 / 2 = 148,468 KHz  （远低于 600 MHz）
+//
+// 原厂 VOP2 并不拿 mode->clock 去比 max_dclk；真正权威的校验在
+// Vop2CalcDclk()（对照 VpData->MaxDclk）。所以这里把上限放宽到能容纳
+// 高像素率 + DSC 的场景，避免把合法模式误判为 "Custom mode unsupported"。
+//
+#define VOP_PIXEL_CLOCK_MAX  1300000
 
 #define VOP_HORIZONTAL_RES_MIN  640
 #define VOP_HORIZONTAL_RES_MAX  4096

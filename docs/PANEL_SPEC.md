@@ -104,6 +104,25 @@
 | slice 计算 | <BR><BR>dsc_slice_num = HDisplay / slice_width / K<BR><BR> | 本板：3024/756/2 = **2 slice/链路**，与报告一致 |
 | 像素时钟 | <BR><BR>dsc_cds_clk_rate / 2<BR><BR> | 与原厂同式 |
 
+### 一个会直接拒绝模式的检查（已修）
+
+<BR><BR>LcdGraphicsOutputDxe.c:1020<BR><BR> 用 <BR><BR>OscFreq > VOP_PIXEL_CLOCK_MAX (600000)<BR><BR> 拒绝模式，
+再 <BR><BR>ASSERT(FALSE)<BR><BR>。而本板 <BR><BR>OscFreq = 1,187,744 KHz<BR><BR>（= 原始像素时钟），
+**会被判为不支持**。
+
+**为什么 600000 不该挡住它**：600000 是 RK3588 每个 VP 的 <BR><BR>MaxDclk<BR><BR>（输出 dclk），
+不是内部像素率。原厂 <BR><BR>rockchip_drm_vop2.c:7060<BR><BR>：
+
+<BR><BR><BR>c
+dclk_out = v_pixclk >> 2;      // DSC 使能
+dclk_out = dclk_out / K;       // K = 2（双通道）
+<BR><BR><BR>
+
+本板算出 <BR><BR>dclk_out = 1,187,744 / 4 / 2 = 148,468 KHz<BR><BR>，离 600 MHz 很远。
+原厂 VOP2 **没有** mode->clock 与 max_dclk 的比较；权威校验在 <BR><BR>Vop2CalcDclk()<BR><BR>。
+
+已把 <BR><BR>VOP_PIXEL_CLOCK_MAX<BR><BR> 放宽到 <BR><BR>1300000<BR><BR>，并注明理由。
+
 ### 关屏路径（已核实等价）
 
 | 函数 | 原厂 | EDK2 |
