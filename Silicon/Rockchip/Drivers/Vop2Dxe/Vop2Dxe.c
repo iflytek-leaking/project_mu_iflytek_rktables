@@ -2002,8 +2002,14 @@ Vop2PostConfig (
   Val       |= VActEnd;
   Vop2Writel (Vop2->BaseAddress, RK3568_VP0_POST_DSP_VACT_INFO + VPOffset, Val);
 
+  //
+  // 高 16 位是垂直因子，低 16 位是**水平**因子。
+  // 原厂 U-Boot rockchip_vop2.c:1909-1910 / Linux:6869-6870 都是
+  //     (vdisplay,vsize) << 16 | (hdisplay,hsize)
+  // 移植时低半部分错用了 VDisplay/VSize —— OverScan 非中性值时才会暴露。
+  //
   Val  = SclCalScale2 (VDisplay, VSize) << 16;
-  Val |= SclCalScale2 (VDisplay, VSize);
+  Val |= SclCalScale2 (HDisplay, HSize);
   Vop2Writel (Vop2->BaseAddress, RK3568_VP0_POST_SCL_FACTOR_YRGB + VPOffset, Val);
 
   #define POST_HORIZONTAL_SCALEDOWN_EN(x)  ((x) << 0)
@@ -2918,12 +2924,38 @@ Vop2Init (
     ActEnd,
     FALSE
     );
+  //
+  // 第二次写的是 NUM1，不是再写一遍 NUM0（原厂 U-Boot rockchip_vop2.c:3582-3585）。
+  // 移植时复制粘贴漏改移位，导致 line flag 1 永远是 0。
+  //
   Vop2MaskWrite (
     Vop2->BaseAddress,
     RK3568_SYS_CTRL_LINE_FLAG0 + LineFlagOffset,
     LINE_FLAG_NUM_MASK,
-    RK3568_DSP_LINE_FLAG_NUM0_SHIFT,
+    RK3568_DSP_LINE_FLAG_NUM1_SHIFT,
     ActEnd,
+    FALSE
+    );
+
+  //
+  // line flag / almost-full 的 OR 汇总使能（按 VP 索引）。
+  // 原厂 U-Boot rockchip_vop2.c:3350-3353、Linux rockchip_drm_vop2.c:8049-8050
+  // 都是**无条件**打开；移植版完全没写这组寄存器。
+  //
+  Vop2MaskWrite (
+    Vop2->BaseAddress,
+    RK3588_SYS_VAR_FREQ_CTRL,
+    EN_MASK,
+    RK3588_VP0_LINE_FLAG_OR_EN_SHIFT + CrtcState->CrtcID,
+    1,
+    FALSE
+    );
+  Vop2MaskWrite (
+    Vop2->BaseAddress,
+    RK3588_SYS_VAR_FREQ_CTRL,
+    EN_MASK,
+    RK3588_VP0_ALMOST_FULL_OR_EN_SHIFT + CrtcState->CrtcID,
+    1,
     FALSE
     );
 

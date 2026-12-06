@@ -20,7 +20,7 @@ from pathlib import Path
 
 # 只关心这些前缀（都是 Rockchip/自研代码里的领域常量）
 PREFIXES = (
-    "MIPI_", "IPI_", "DSI2_", "GPIO_PIN_", "RK3588_", "VOP_", "DRM_",
+    "MIPI_", "IPI_", "DSI2_", "GPIO_PIN_", "RK3588_", "RK3568_", "VOP_", "DRM_",
     "DISPLAY_MODE_", "COMBO_PHY_", "PCIE_", "PCIE30_", "PWM_", "CRU_",
     "EDKII_", "ROCKCHIP_", "IFLYTEK_", "SU30PRO_", "KTZ8868_",
 )
