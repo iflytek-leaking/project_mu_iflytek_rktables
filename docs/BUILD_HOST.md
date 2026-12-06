@@ -1,62 +1,70 @@
-# 构建主机评估（本机实测）
+# 构建主机评估（已修正）
 
-## 本机实测结果
+## 本机实测
 
 | 项 | 值 |
 |---|---|
-| 架构 | aarch64 |
+| 架构 | **aarch64 / arm64** |
 | python3 | 3.12.3 ✅ |
 | pip3 | ✅ |
-| gcc | ✅（native） |
-| aarch64-linux-gnu-gcc | ✅ 可用 |
+| gcc / aarch64-linux-gnu-gcc | ✅ |
 | mono | ❌ 缺失 |
 | dotnet | ❌ 缺失 |
 | clang | ❌ 缺失 |
 | docker / podman | ❌ 都缺失 |
+| dtc（device-tree-compiler） | ❌ 缺失 |
 
-## 结论
+apt 源里可装（已验证候选版本）：
 
-**本机不能构建本仓库，也不能跑容器。** 原因有两层：
+| 包 | 候选版本 |
+|---|---|
+| `mono-runtime` | 6.8.0.105+dfsg-3.6ubuntu2 |
+| `ca-certificates-mono` | 6.8.0.105+dfsg-3.6ubuntu2 |
+| `acpica-tools` | 20230628-1 |
+| `device-tree-compiler` | 1.7.0-2build1 |
 
-1. **没有容器运行时**（docker/podman 都没装）→ `ci/build.sh` 在本机跑不了；
-2. **MU 的 stuart 依赖 NuGet**，而 NuGet 需要 mono 或 dotnet，两者都缺失。
+## 结论（修正前一版）
 
-因此本轮**不做任何构建尝试**（这也是用户明确要求：只建仓库、静态产出）。
+**aarch64 不是障碍。** 子智能体实测：
 
-## 构建应在哪里做
+- `mu_basecore` 的 `BaseTools/Source/C` 共 296 个文件，`.asm/.S/.nasm` **0 个**；`header.makefile` 有 `HOST_ARCH=AARCH64` 分支
+- MU 官方 CI 本身就有 `ON_AARCH64` 任务（跑在容器里，但证明架构受支持）
+- NuGet 拉下来的工具链 payload 全是 aarch64 原生：
+  `Mu-Basetools` → `basetools/Linux-ARM-64`（GenFw 是 ELF64 AARCH64）；
+  `edk2-acpica-iasl` 虽无 `Linux-ARM-64` 目录，但 `Linux-ARM/iasl` 实为 AARCH64 且**本机执行成功**
 
-任选其一：
+**真正的卡点是 mono**：`nuget_dependency.py:66-79` 在非 Windows 上找不到 `mono` 就直接 `RuntimeError`
+（因为它要跑 `NuGet.exe`）。这是**缺包**，不是**架构不支持**。
 
-### 方案 A：x86_64 Linux 机器（推荐）
+## 原生构建方案（不需要 docker）
 
 ```bash
-# 依赖
-sudo apt install -y build-essential git python3 python3-venv \
-     uuid-dev nasm acpica-tools bison flex \
-     gcc-aarch64-linux-gnu device-tree-compiler mono-devel
-
-python3 -m venv ~/mu-venv && source ~/mu-venv/bin/activate
-pip install edk2-pytool-library edk2-pytool-extensions
+sudo apt install -y mono-runtime ca-certificates-mono \
+                    acpica-tools device-tree-compiler
 
 # 依赖仓库（与 mu-rk3588 同级）
 git clone --depth 1 -b release/202608 https://github.com/microsoft/mu_basecore.git
 git clone --depth 1 -b release/202608 https://github.com/microsoft/mu_plus.git
 
-export PACKAGES_PATH=$PWD/mu-rk3588:$PWD/mu_basecore:$PWD/mu_plus
-stuart_setup  -c mu-rk3588/Platforms/Rk3588Pkg/PlatformBuild.py
-stuart_update -c mu-rk3588/Platforms/Rk3588Pkg/PlatformBuild.py
-stuart_build  -c mu-rk3588/Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC5
+python3 -m venv ~/mu-venv && source ~/mu-venv/bin/activate
+pip install edk2-pytool-library edk2-pytool-extensions
+
+cd mu-rk3588
+export PACKAGES_PATH=$PWD:$PWD/../mu_basecore:$PWD/../mu_plus
+export GCC_AARCH64_PREFIX=/usr/bin/            # 注意：前缀与 TOOL_CHAIN_TAG 必须配对
+stuart_setup  -c Platforms/Rk3588Pkg/PlatformBuild.py
+stuart_update -c Platforms/Rk3588Pkg/PlatformBuild.py
+stuart_build  -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC5
 ```
 
-### 方案 B：本机补装 docker 后跑 `ci/build.sh`
+## 仍需注意
 
-需要先具备 x86_64 内核或 QEMU 模拟；本机是 aarch64，即使装了 docker，
-`ubuntu:24.04` 也是 arm64 镜像，**不能**用于 x86 工具链。
-若走这条路，必须用 `--platform linux/amd64` + binfmt（会很慢）。
+1. **iasl 的 ext dep 是 `scope: cibuild`** → 日常构建不会自动拉，必须宿主自装 `acpica-tools`
+2. **dtc 缺失** → `DeviceTree/*.inf` 的 `.dtb` 路径需要它；M1 阶段不引入 DT 可暂时绕过
+3. **无容器运行时** → `ci/build.sh` 在本机跑不了；容器方案留给有 docker 的机器
+4. 未验证项：预置的 x86_64 `Bin/`、某些 `-m64` 硬编码。子智能体给了 4 条自查命令，待实际构建时确认
 
-## 已知的构建期坑（待验证）
+## 与"不编译"约束的关系
 
-1. `Silicon/Rockchip/Rockchip.dsc.inc` 引用了 edk2-platforms 的模块（DesignWare、AMD GOP、Realtek UNDI、Ext4Pkg、X86Emulator）→ 见 `docs/PORTING.md` 的"外部仓库依赖"一节，**必须先裁剪或补依赖**。
-2. `RockchipPkg.dec` 的 `[Includes]` 引用了 `devicetree/mainline/upstream/include`（edk2-rk3588 的子模块）→ 必须补上或删引用。
-3. MU 的 `PcBdsPkg` / `MsGraphicsPkg` 需要额外的 PCD 配置，DSC 里尚未接入。
+本轮**仍未编译**（用户要求）。以上是可行性评估，不是构建结果。
 
