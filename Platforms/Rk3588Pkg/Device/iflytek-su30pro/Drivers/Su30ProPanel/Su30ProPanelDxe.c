@@ -139,6 +139,8 @@ STATIC ROCKCHIP_DSI_PANEL_PROTOCOL  mSu30ProPanel = {
                  MIPI_DSI_MODE_EOT_PACKET,
   .DsiFormat    = MIPI_DSI_FMT_RGB101010,
   .DscEnable    = TRUE,
+  // v11.dtsi 的 dsi0 节点带 auto-calculation-mode，原厂据此让控制器自算时序
+  .AutoCalcMode = TRUE,
   .SliceWidth   = 756,
   .SliceHeight  = 24,
   .VersionMajor = 1,

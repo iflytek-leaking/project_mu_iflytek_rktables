@@ -32,6 +32,14 @@ struct _ROCKCHIP_DSI_PANEL_PROTOCOL {
   BOOLEAN                       DscEnable;
   BOOLEAN                       CPhyEnable;
   BOOLEAN                       ScramblingEnable;
+  //
+  // 对应原厂 DT 的 "auto-calculation-mode"。
+  // 开启后 DSI 控制器自己算 IPI 时序，驱动可跳过 0x0304..0x033c 那一整套
+  // VID_*_MAN_CFG 寄存器（原厂 dw-mipi-dsi2-rockchip.c:686-687 就是这么做的）。
+  // 本板（NT36532E，1.2Gbps/lane，DSC）原厂用了 auto，见 v11.dtsi 的
+  // auto-calculation-mode 属性。
+  //
+  BOOLEAN                       AutoCalcMode;
   UINT32                        SliceWidth;
   UINT32                        SliceHeight;
   UINT32                        VersionMajor;

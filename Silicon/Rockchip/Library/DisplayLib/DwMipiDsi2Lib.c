@@ -1621,6 +1621,11 @@ DsiPanelRegistrationEventHandler (
 				dsi2->Signature = DW_MIPI_DSI2_SIGNATURE;
 				dsi2->dcphy.phy = rockchip_phy_by_id(dsi2->id);
 				dsi2->RockchipDsiPanel = DsiPanel;
+				//
+				// 原厂从 DT 的 "auto-calculation-mode" 读，移植版此前**从未赋值**
+				// （永远 FALSE → 强制 manual mode）。这里补上从面板协议取。
+				//
+				dsi2->auto_calc_mode = DsiPanel->AutoCalcMode;
 				CopyMem (&dsi2->connector, &mDwMipiDsi2ConnectorOps, sizeof (ROCKCHIP_CONNECTOR_PROTOCOL));
 
 				dw_mipi_dsi2_child_post_bind(dsi2);
