@@ -24,6 +24,14 @@
   #
   gRockchipTokenSpaceGuid.PcdRtc8563Bus|6
 
+  #
+  # I2C 从机声明：默认 { 0x0 } 会枚举出一个地址 0 的假设备。
+  # 本平台 UEFI 只需要 RTC 一个从机（0x51 @ I2C6，需要 runtime 支持）。
+  #
+  gRockchipTokenSpaceGuid.PcdI2cSlaveAddresses|{ 0x51 }
+  gRockchipTokenSpaceGuid.PcdI2cSlaveBuses|{ 6 }
+  gRockchipTokenSpaceGuid.PcdI2cSlaveBusesRuntimeSupport|{ TRUE }
+
   # 显示连接器集合 —— **必须设置**。
   # RK3588Dxe/Display.c 会把本数组 OR 成 PcdDisplayConnectorsMask；
   # 若 mask 为 0，所有显示驱动都会直接返回 EFI_UNSUPPORTED（屏幕永不点亮）。

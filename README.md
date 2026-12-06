@@ -54,8 +54,24 @@ mu-rk3588/
 `Device/<brand>-<codename>/` 约定，但**不含** `Binaries/`/`PatchedBinaries/`
 （RK3588 没有可利用的厂商预编译 UEFI 驱动）。
 
-## 校验
+## 校验（两个，都不需要编译）
 
 ```bash
-python3 tools/check_static.py
+python3 tools/check_static.py       # 描述文件引用完整性 + Python 语法
+python3 tools/check_board_pcds.py   # 板级 PCD 是否覆盖 + 宏是否有定义
+```
+
+第二个是本项目踩坑经验的固化。它检查三件事：
+
+| 检查 | 内容 | 为什么需要 |
+|---|---|---|
+| A | `REQUIRED_PCDS` 里的 PCD 是否被板级显式设置 | 默认值会静默关功能（已踩 5 次） |
+| B | `$(NAME)` 引用的宏是否有 `DEFINE` / `!ifndef` / `[Defines]` 定义 | `RK_PCA95XX_ENABLE` 就是这样炸的 |
+| C | dec 里"危险默认值"的 PCD 未被覆盖且不在白名单 | 提醒复核 |
+
+自测（破夹具应报 8 个 error）：
+
+```bash
+mkdir -p /tmp/t/Platforms/X && echo '[Defines]' > /tmp/t/Platforms/X/X.dsc
+python3 tools/check_board_pcds.py --root /tmp/t   # 期望 FAIL
 ```
