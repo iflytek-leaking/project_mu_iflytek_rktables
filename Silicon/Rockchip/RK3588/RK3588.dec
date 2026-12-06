@@ -95,6 +95,15 @@
   gRK3588TokenSpaceGuid.PcdDisplayForceOutputDefault|FALSE|BOOLEAN|0x00010805
   gRK3588TokenSpaceGuid.PcdDisplayDuplicateOutputDefault|FALSE|BOOLEAN|0x00010806
   gRK3588TokenSpaceGuid.PcdDisplayRotationDefault|0|UINT16|0x00010807
+  #
+  # DCPHY 板级 BIAS 调参。原厂用 CONFIG_LCM_NT36532E_SU30PRO 区分：
+  #   通用板: BIAS_CON2 = 0x3223, I_MUX_SEL(2) 仅在 C-PHY 下设置
+  #   SU30 Pro: BIAS_CON2 = 0x3243, I_MUX_SEL(2) 无条件设置
+  # U-Boot drivers/video/drm/samsung_mipi_dcphy.c:1271-1288。
+  # 默认值保持通用行为，板级在设备包里覆盖。
+  #
+  gRK3588TokenSpaceGuid.PcdDcphyBiasCon2Default|0x3223|UINT32|0x00010809
+  gRK3588TokenSpaceGuid.PcdDcphyForceIMuxSelDefault|FALSE|BOOLEAN|0x0001080a
   gRK3588TokenSpaceGuid.PcdHdmiSignalingModeDefault|0|UINT8|0x00010808
 
 [PcdsFixedAtBuild, PcdsPatchableInModule, PcdsDynamic, PcdsDynamicEx]

@@ -25,6 +25,14 @@
   gRockchipTokenSpaceGuid.PcdRtc8563Bus|6
 
   #
+  # DCPHY 板级 BIAS 调参（原厂 CONFIG_LCM_NT36532E_SU30PRO 分支）
+  #   U-Boot drivers/video/drm/samsung_mipi_dcphy.c:1271-1288
+  #   通用板 0x3223；本板 0x3243，且 I_MUX_SEL(2) 无条件设置。
+  #
+  gRK3588TokenSpaceGuid.PcdDcphyBiasCon2Default|0x3243
+  gRK3588TokenSpaceGuid.PcdDcphyForceIMuxSelDefault|TRUE
+
+  #
   # I2C 从机声明：默认 { 0x0 } 会枚举出一个地址 0 的假设备。
   #   - 0x51 @ I2C6：HYM8563 RTC，需要 runtime 支持
   #   - 0x11 @ I2C8：KTZ8868 背光升压（BacklightDxe），只在 Boot Services 用

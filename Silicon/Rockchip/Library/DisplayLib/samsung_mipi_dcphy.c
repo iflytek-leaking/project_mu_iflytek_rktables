@@ -1275,9 +1275,16 @@ static void samsung_mipi_dcphy_bias_block_enable(struct samsung_mipi_dcphy *sams
 {
 	phy_write(samsung, BIAS_CON0, 0x0010);
 	phy_write(samsung, BIAS_CON1, 0x0110);
-	phy_write(samsung, BIAS_CON2, 0x3223);
+	//
+	// 原厂 U-Boot drivers/video/drm/samsung_mipi_dcphy.c:1271-1288：
+	//   CONFIG_LCM_NT36532E_SU30PRO 分支写 BIAS_CON2=0x3243 且**无条件**设
+	//   I_MUX_SEL(2)；通用分支写 0x3223 且只在 C-PHY 下设 I_MUX_SEL。
+	// 移植时整段 #ifdef 被当成配置项删掉了，只剩通用分支 —— 本板这块屏
+	// 拿到的是错的偏置电流档位。改用板级 PCD。
+	//
+	phy_write(samsung, BIAS_CON2, FixedPcdGet32 (PcdDcphyBiasCon2Default));
 
-	if (samsung->c_option)
+	if (samsung->c_option || FixedPcdGetBool (PcdDcphyForceIMuxSelDefault))
 		phy_update_bits(samsung, BIAS_CON4, I_MUX_SEL_MASK, I_MUX_SEL(2));
 }
 

@@ -43,6 +43,8 @@
 
 [Pcd]
   gRK3588TokenSpaceGuid.PcdDisplayConnectorsMask
+  gRK3588TokenSpaceGuid.PcdDcphyBiasCon2Default
+  gRK3588TokenSpaceGuid.PcdDcphyForceIMuxSelDefault
 
 [Protocols]
   gRockchipConnectorProtocolGuid        ## PRODUCES
