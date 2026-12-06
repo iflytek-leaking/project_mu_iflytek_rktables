@@ -131,3 +131,34 @@ BootROM
 - `/root/gift/rk3588s-uboot` — U-Boot 事实依据（boot_fit / bootm / 内存布局）
 - `/root/gift/kernel-rk3588s` — SU30 Pro 硬件清单（DTS）
 - `/root/gift/work/REPORT_*.md` — 子智能体报告
+
+---
+
+## 9. 进度（Round 1 / M0 完成）
+
+**已完成**
+
+- [x] 三份子智能体报告：`work/REPORT_mu_template.md`、`work/REPORT_rk3588_inventory.md`、本仓 `docs/BUILD_HOST.md`（本机实测）
+- [x] 仓库骨架：`Platforms/Rk3588Pkg/` + `Silicon/Rockchip/`（65 个 .inf，3.6 MB）
+- [x] 平台五件套：`.dsc` / `.fdf` / `.dec` / `.ci.yaml` / `PlatformBuild.py`
+- [x] FDF 按 boot_fit 路径重排：FV@0x400000、NV@0x900000
+- [x] FIT 打包工具：`tools/edk2_bl33.its` + `tools/make_fit.sh`
+- [x] 静态校验：81 个描述文件、209 个本地引用全部存在、Python 语法通过
+- [x] 决策记录 D1–D8
+
+**已验证的关键事实**
+
+- MU 与 edk2-rk3588 共用同一个 SEC 模块（`ArmPlatformPkg/PeilessSec`）→ 交接契约不变
+- `boot_fit` 强制 `kernel_addr_r=0x00400000` → FV 基址必须随之改变
+- 清点：A=6（2,843 行）/ B=11（7,886 行）/ C=92（12,363 行）
+- 本机（aarch64）无 docker/mono/dotnet → **不能构建，也不该尝试**
+
+**未完成（下一轮）**
+
+- [ ] D5 定案：FDT vs 纯 ACPI（影响是否移植 FdtPlatformDxe 的 1,479 行）
+- [ ] D8：裁剪 `Rockchip.dsc.inc` 里 edk2-platforms 的依赖（AMD GOP / Realtek UNDI / X86Emulator / Ext4Pkg / DesignWare）
+- [ ] 补 `devicetree/mainline/upstream` 依赖（`RockchipPkg.dec` 的 [Includes]）
+- [ ] M1 验证清单（真机串口 banner）——需硬件
+
+**结论**：M0（静态骨架）达成；后续任何推进都必须在 x86_64 构建机上做，本机只做源码与文档。
+
