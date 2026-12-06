@@ -25,11 +25,11 @@ MIPI DSI 传显示、SPI 传触摸，是同一颗芯片的两条通路。
 | 电池保护 | `sc,sc8551-standalone` | `sc8551_charger.c` | power | ❌ |
 | 电量计 | `cellwise,cw221X` | `cw221x_battery.c` | power | ⚠️ 影响低电判定 |
 | PD 控制 | `hynetek,husb311` | `tcpci_husb311.c` | typec | ❌ 初期 |
-| USB 切换 | `dioo,dio4480` | `dio4480.c` | typec/mux | ❌ |
+| USB-C 音频开关+OVP | `dioo,dio4480` | `dio4480.c` | typec/mux | ❌（**不是稳压器**） |
 | 充电管理 | `rockchip-charger-manager` | `rockchip_charger_manager.c` | power | ❌ |
 | CPU 供电 | `rockchip,rk8602` / `rk8603` | `rk860x-regulator.c` | regulator | ✅ 必须 |
 | 显示供电 | `willsemi,wl2868c` | `wl2868c-regulator.c` | regulator | ✅ 必须 |
-| 电荷泵 | `cps8601` | `cps8601_wl_charger.c` | power | ⚠️ |
+| 无线充电接收 | `cps8601` | `cps8601_wl_charger.c` | power | ❌（**不是稳压器**，不产生 RK3588 电源轨） |
 | 电池模型 | `simple-battery` | `power_supply_core.c` | power | ❌ |
 | 固定轨 | `regulator-fixed` | `fixed.c` | regulator | ✅ 按 DTS 建 |
 | OTG 供电 | `otg-vbus` | `sgm41542_charger.c` | power | ❌ |
