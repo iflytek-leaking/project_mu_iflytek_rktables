@@ -27,6 +27,12 @@
   #
   $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/Drivers/BacklightDxe/BacklightDxe.inf
 
+  #
+  # DSI 面板（NT36532E TDDI）：实现 ROCKCHIP_DSI_PANEL_PROTOCOL，
+  # 由 DwMipiDsi2Lib 的 DsiPanelRegistrationEventHandler 消费。
+  # 参数见 docs/PANEL_SPEC.md；429 条初始化命令由 tools/gen_panel_seq.py 从 DTS 生成。
+  #
+  $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/Drivers/Su30ProPanel/Su30ProPanelDxe.inf
+
   # TODO(M2): $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/DeviceTree/Vendor.inf
-  # TODO(M3): 面板 DSI 初始化（NT36532E）
 

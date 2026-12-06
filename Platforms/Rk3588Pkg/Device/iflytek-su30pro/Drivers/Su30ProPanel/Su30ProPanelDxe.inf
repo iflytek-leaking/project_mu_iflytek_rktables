@@ -1,0 +1,44 @@
+#/** @file
+#
+#  SU30 Pro DSI 面板（NT36532E TDDI）
+#
+#  实现 ROCKCHIP_DSI_PANEL_PROTOCOL，供 DwMipiDsi2Lib 在
+#  DsiPanelRegistrationEventHandler 里找到。
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+#**/
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = Su30ProPanelDxe
+  FILE_GUID                      = 8c2b7e31-4f6a-4d92-b0a1-3e5c9d7f2b48
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = Su30ProPanelDxeEntryPoint
+
+[Sources]
+  Su30ProPanelDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  Silicon/Rockchip/RockchipPkg.dec
+  Silicon/Rockchip/RK3588/RK3588.dec
+
+[LibraryClasses]
+  BaseLib
+  DebugLib
+  IoLib
+  TimerLib
+  GpioLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Protocols]
+  gRockchipDsiPanelProtocolGuid   ## PRODUCES
+
+[Depex]
+  gRockchipPlatformConfigAppliedProtocolGuid
+

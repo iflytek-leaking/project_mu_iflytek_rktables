@@ -16,6 +16,9 @@
   # 背光（KTZ8868 @ I2C8 + PWM6 + BL_EN）→ IFLYTEK_BACKLIGHT_PROTOCOL
   INF $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/Drivers/BacklightDxe/BacklightDxe.inf
 
+  # DSI 面板（NT36532E）→ ROCKCHIP_DSI_PANEL_PROTOCOL
+  INF $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/Drivers/Su30ProPanel/Su30ProPanelDxe.inf
+
   # TODO(M2): DeviceTree/Vendor.inf —— D5 已定纯 ACPI，暂不引入
   # TODO(M3): 板级 LogoDxe
 
