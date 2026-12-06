@@ -48,9 +48,27 @@
 | `PcdAcpiPcieEcamCompatModeDefault` | 0 | 影响 Windows 下 PCIe ECAM 访问方式 | 若 Windows 认不到 PCIe 设备，先试这个 |
 | `PcdCPUL/B01/B23ClusterClockPresetDefault` | 0 | 0 是否为"自动"需看 `RK3588Dxe` 的实现 | M2 之后再看 |
 
+## 表 4：本轮追加修正（子智能体审计发现）
+
+| # | 问题 | 后果 | 修正 |
+|---|---|---|---|
+| 6 | **SoC 基线选错**：用了 `RK3588Platform.dsc.inc`（全功能版） | `PcdPcie30Supported=TRUE`（RK3588**S 没有** PCIe3 PHY）、`PcdDwc3BaseAddresses` 多一个不存在的 `0xfc400000`、ProcessorName 错成 RK3588 | 改成 `RK3588SPlatform.dsc.inc`（D13） |
+| 7 | `PcdUsbDpPhy0Supported` 未设（默认 FALSE） | DTS 里 `usbdp_phy0/_u3/_dp` 全部 okay；设 FALSE 则 UsbDpPhyDxe 整段跳过 → Type-C 掉到 USB2、DP altmode 全哑。22 块参考板全设 TRUE | 设 TRUE + `PcdDp0LaneMux={0x2,0x3}` |
+| 8 | `PcdRtc8563Bus` 默认 0 | HYM8563 在 I2C**6**/0x51，总线号不改则驱动永远匹配不到 | 设 6，并打开 `RK_RTC8563_ENABLE` |
+| 9 | `RK_PCA95XX_ENABLE` **全仓库无定义** | 被 `Rockchip.dsc.inc:618` / `FvMainModules.fdf.inc:112` 引用，缺定义 = 必然的构建错误 | 显式 `DEFINE ... = FALSE` |
+| 10 | `RK_DW_HDMI_QP_ENABLE` 默认 TRUE | 本板无 HDMI，白白编入 HDMI QP 显示库及其外部依赖 | 显式 FALSE |
+
+## 表 5：有意不做的（附理由）
+
+| 项 | 为什么不做 |
+|---|---|
+| `PcdI2cSlaveAddresses/Buses` + `PcdRk860xRegulator*` | 不设的话 Rk860xRegulatorDxe 的循环一次都不执行（CPU 轨保持 bootloader 设好的值）。RK3588 的电压调节走 **SCMI voltage domain**（由 BL31 负责），UEFI 侧再写 rk8602 反而多一层风险。<BR>**注**：我们用的是 NOR 里的原厂 BL31，若它不支持 SCMI voltage domain，`PcdCPULClusterClockPresetDefault=MAX` 会让 CPU 跑高频而电压不跟——这条留作真机观察项 |
+| `PcdDisplayConnectors` 加 DP0 | DTS 里 `&dp0` 确实 okay，但我们的显示目标是 DSI 面板；加 DP0 会改变连接器优先级。等 M3 点亮再说 |
+| `PcdI2S0Supported` / `PcdGmac*` | 音频/以太网都不在 M1–M3 范围内 |
+
 ## 结论
 
-- **必须覆盖的 6 项已全部设置**
+- **必须覆盖的 6 项已全部设置**，另有 5 项在本轮追加修正（表 4）
 - 5 项待真机验证（都不阻塞 M1）
 - 其余默认值正确
 
