@@ -86,3 +86,33 @@
 **做法**：在 `Rk3588Pkg.dsc` 的 `[Defines]` 里 `DEFINE RK_SD_ENABLE = FALSE`，
 让 `RkSdmmcDxe` 与 `DwMmcHcDxe` 都不进 FV —— 不改共享的 .inc 文件。
 
+
+## D8 — 裁剪 edk2-platforms 依赖（**已完成，最小手术**）
+
+**状态**：已实施
+
+| 依赖 | 处理方式 | 结果 |
+|---|---|---|
+| AMD GOP（`Drivers/AMD/Gop/*`） | `DEFINE RK_AMD_GOP_ENABLE = FALSE` | 宏已隔离，不进 FV |
+| x64 模拟器（`Emulator/X86EmulatorDxe`） | `DEFINE RK_X86_EMULATOR_ENABLE = FALSE` | 同上 |
+| Ext4Pkg（`Features/Ext4Pkg`） | 注释掉两处无条件的 `!include` | 已移除 |
+| Realtek UNDI（`Drivers/Realtek/*`） | 注释掉 dsc/fdf 各两行 | 已移除（本板无 Realtek 网卡） |
+| DesignWare（`Silicon/Synopsys/*`） | 不单独处理 | 只被 GMAC/SD 用，二者宏已 FALSE |
+
+**为什么不全删**：`NETWORK_ENABLE` 在本仓库没有板级先例设 FALSE，
+整个网络栈关掉风险大于收益，所以只摘掉 Realtek 那两个外部驱动，网络栈本身保留。
+
+## D11 — 设备包接入平台 DSC
+
+**状态**：已实施
+
+`Rk3588Pkg.dsc` 现在通过三处 `!include` 接入 `Device/iflytek-su30pro/`：
+
+| 位置 | 引入 |
+|---|---|
+| `[Defines]` | `Defines.dsc.inc`（板级宏） |
+| `[PcdsFixedAtBuild.common]` | `PcdsFixedAtBuild.dsc.inc`（板级身份 PCD） |
+| `[Components.common]` | `DXE.dsc.inc`（当前为空，M2 起填） |
+
+平台 DSC 里不再直接写板级 SMBIOS PCD —— 单一来源原则。
+
