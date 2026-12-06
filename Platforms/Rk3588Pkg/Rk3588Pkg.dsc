@@ -23,7 +23,15 @@
 
   # 本平台不构建 TF-A（BL31 沿用 NOR 中既有固件）
   DEFINE RK3588_GMAC_ENABLE      = FALSE
-  DEFINE RK_RTC8563_ENABLE       = FALSE
+  DEFINE RK_RTC8563_ENABLE       = TRUE
+
+  #
+  # 本板无 HDMI 输出（DTS 无 &hdmi0/hdmi1 覆写），且没有 PCA9555 扩展器。
+  # RK_PCA95XX_ENABLE 在 Rockchip.dsc.inc:618 / FvMainModules.fdf.inc:112 被引用，
+  # 但全仓库没有 !ifndef 默认值 —— 不定义就是一个必炸的构建错误。
+  #
+  DEFINE RK_DW_HDMI_QP_ENABLE    = FALSE
+  DEFINE RK_PCA95XX_ENABLE       = FALSE
 
   #
   # D10: SU30 Pro 没有 SD 卡槽（原厂 DTS 里 &sdmmc 从未 enable）。
@@ -45,7 +53,12 @@
   #
 !include Rk3588Pkg/Device/iflytek-su30pro/Defines.dsc.inc
 
-!include Silicon/Rockchip/RK3588/RK3588Platform.dsc.inc
+  #
+  # D13: SU30 Pro 是 RK3588**S**，必须用 RK3588S 基线。
+  # 用 RK3588 的全功能版会带来：PcdPcie30Supported=TRUE（S 无 PCIe3 PHY）、
+  # PcdDwc3BaseAddresses 多一个不存在的 0xfc400000、ProcessorName 错成 RK3588。
+  #
+!include Silicon/Rockchip/RK3588/RK3588SPlatform.dsc.inc
 
 [LibraryClasses.common]
   RockchipPlatformLib|Platforms/Rk3588Pkg/Library/Rk3588PlatformLib/RockchipPlatformLib.inf

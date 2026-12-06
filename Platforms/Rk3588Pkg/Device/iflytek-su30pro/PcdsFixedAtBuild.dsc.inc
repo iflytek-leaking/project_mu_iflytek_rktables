@@ -10,6 +10,20 @@
   gRockchipTokenSpaceGuid.PcdDeviceTreeName|"rk3588s-su30pro"
 
   #
+  #
+  # USB3/DP Combo PHY 0 —— DTS 里 usbdp_phy0 / _u3 / _dp 全部 okay（v11.dtsi:1871-1900）。
+  # UsbDpPhyDxe 若本 PCD 为 FALSE 会整段跳过 → Type-C 掉到 USB2、DP altmode 全哑。
+  # 22 块参考板全部设 TRUE。
+  #
+  gRK3588TokenSpaceGuid.PcdUsbDpPhy0Supported|TRUE
+  gRK3588TokenSpaceGuid.PcdDp0LaneMux|{ 0x2, 0x3 }
+
+  #
+  # RTC：HYM8563 在 I2C6 / 0x51（v11.dtsi:1128-1140）。
+  # PcdRtc8563Bus 默认 0，不改则驱动永远匹配不到总线。
+  #
+  gRockchipTokenSpaceGuid.PcdRtc8563Bus|6
+
   # 显示连接器集合 —— **必须设置**。
   # RK3588Dxe/Display.c 会把本数组 OR 成 PcdDisplayConnectorsMask；
   # 若 mask 为 0，所有显示驱动都会直接返回 EFI_UNSUPPORTED（屏幕永不点亮）。
