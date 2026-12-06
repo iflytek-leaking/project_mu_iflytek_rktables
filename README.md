@@ -95,6 +95,7 @@ git push -u origin main --tags
 | `check_dsc_fdf_consistency.py` | 模块是否"DSC 与 FDF 各写一遍"（MU 硬规则） |
 | `check_libclass.py` | 每个模块需要的 LibraryClass 是否都有映射（首次构建失败榜首） |
 | `check_inf_sources.py` | <BR><BR>[Sources]/[Binaries]<BR><BR> 列出的文件是否都存在 |
+| `check_constants.py` | 领域常量<BR><BR>MIPI_/IPI_/GPIO_PIN_…<BR><BR>是否都有定义（抓"用了但没定义"的编译错误） |
 
 当前状态：**五个检查全绿**
 （DSC/FDF 模块对齐；活跃模块的库类全部有映射；70 个本地 .inf 的 128 个源文件条目全部存在）。
