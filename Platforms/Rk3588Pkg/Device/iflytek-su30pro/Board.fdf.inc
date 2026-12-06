@@ -10,6 +10,9 @@
   # ACPI 表（Dsdt + 公共 aslc）
   INF RuleOverride = ACPITABLE $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/AcpiTables/AcpiTables.inf
 
+  # ADC 按键（SARADC ch1 音量键）→ EFI_SIMPLE_TEXT_INPUT_PROTOCOL → ConsoleIn
+  INF $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/Drivers/AdcKeysDxe/AdcKeysDxe.inf
+
   # TODO(M2): DeviceTree/Vendor.inf —— D5 已定纯 ACPI，暂不引入
   # TODO(M3): 板级 LogoDxe
 

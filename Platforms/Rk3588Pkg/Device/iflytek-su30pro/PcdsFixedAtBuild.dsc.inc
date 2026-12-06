@@ -22,6 +22,20 @@
     VOP_OUTPUT_IF_MIPI1
   })}
 
+  #
+  # PCIe 组合 PHY 模式 —— **必须设置**。
+  # RK3588Dxe/ComboPhy.c:213/239 的逻辑：Switchable=FALSE 时强制使用 ModeDefault；
+  # 而 ModeDefault 默认是 0（既非 PCIe 也非 SATA/USB3），PCIe 会起不来。
+  #
+  # 本板映射（来自 rk3588s.dtsi）：
+  #   combphy0_ps  → pcie2x1l2（WiFi，seg4）
+  #   combphy2_psu → pcie2x1l1（SSD，seg3）
+  #
+  gRK3588TokenSpaceGuid.PcdComboPhy0Switchable|FALSE
+  gRK3588TokenSpaceGuid.PcdComboPhy0ModeDefault|$(COMBO_PHY_MODE_PCIE)
+  gRK3588TokenSpaceGuid.PcdComboPhy2Switchable|FALSE
+  gRK3588TokenSpaceGuid.PcdComboPhy2ModeDefault|$(COMBO_PHY_MODE_PCIE)
+
   # 面板分辨率（供 GOP / 启动画面使用）
   # 3024 x 2016 @ 60Hz，DSC 1.2，slice 756x24
   # 具体 PCD 名称取决于 DisplayLib 的实现，待 M2 确认

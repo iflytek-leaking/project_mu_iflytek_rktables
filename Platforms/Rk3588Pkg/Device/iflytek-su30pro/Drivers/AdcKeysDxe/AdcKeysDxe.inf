@@ -1,0 +1,51 @@
+#/** @file
+#
+#  ADC 按键驱动（SARADC 音量键）for iFlytek SU30 Pro (RK3588S)。
+#
+#  板子上没有可用的触摸屏，音量键是 UEFI 启动菜单里唯一的物理导航输入。
+#  硬件事实（rk3588s-tablet-su30pro-v11.dtsi adc-keys 节点）：
+#    - SARADC 通道 1，12-bit，参考电压 1.8 V
+#    - keyup 阈值 1800000 uV（= 满量程 4095）
+#    - volume-up   17000 uV  -> 原始值约 39
+#    - volume-down 417000 uV -> 原始值约 949
+#
+#  SARADC 时钟由 RK3588Dxe 配置，因此 [Depex] 等待
+#  gRockchipPlatformConfigAppliedProtocolGuid（与 AcpiPlatformDxe /
+#  LcdGraphicsOutputDxe 的做法一致），不能用 "TRUE"。
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+#**/
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = AdcKeysDxe
+  FILE_GUID                      = 5f0c1a94-7d2b-4c6e-9a83-1e4b7c2d5af0
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = AdcKeysDxeEntryPoint
+
+[Sources]
+  AdcKeysDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  Silicon/Rockchip/RockchipPkg.dec
+  Silicon/Rockchip/RK3588/RK3588.dec
+
+[LibraryClasses]
+  BaseLib
+  DebugLib
+  SaradcLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Protocols]
+  gEfiDevicePathProtocolGuid                     ## PRODUCES
+  gEfiSimpleTextInProtocolGuid                   ## PRODUCES
+  gRockchipPlatformConfigAppliedProtocolGuid     ## CONSUMES
+
+[Depex]
+  gRockchipPlatformConfigAppliedProtocolGuid

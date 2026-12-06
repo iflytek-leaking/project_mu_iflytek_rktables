@@ -9,6 +9,13 @@
   #
   $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/AcpiTables/AcpiTables.inf
 
+  #
+  # ADC 按键（SARADC ch1 音量键）：没有触摸屏时，这是启动菜单/Setup 唯一的
+  # 物理导航输入。依赖 gRockchipPlatformConfigAppliedProtocolGuid（SARADC 时钟
+  # 由 RK3588Dxe 配置），depex 已写在该 INF 里。
+  #
+  $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/Drivers/AdcKeysDxe/AdcKeysDxe.inf
+
   # TODO(M2): $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/DeviceTree/Vendor.inf
   # TODO(M3): 背光 ktz8868 / 面板 DSI 初始化
 
