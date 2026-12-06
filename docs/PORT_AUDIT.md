@@ -1,0 +1,50 @@
+# 移植版新增校验审计
+
+## 为什么做这个
+
+前面几轮抓到的 bug 分两类：
+
+- **A 类**：和原厂不一致（120Hz、Prepare 顺序、上下拉）
+- **B 类**：移植版**新增了原厂没有的**校验，把合法硬件判成非法
+
+B 类更危险——它不是漏了什么，而是**多做了一件错的事**，而且常以 <BR><BR>ASSERT(FALSE)<BR><BR> 形式出现，
+Debug 构建会直接挂住。本文件记录对 B 类的系统排查。
+
+## 已发现的 B 类问题
+
+| # | 位置 | 现象 | 结论 |
+|---|---|---|---|
+| 1 | <BR><BR>VOP_PIXEL_CLOCK_MAX = 600000<BR><BR>（<BR><BR>RockchipDisplay.h:28<BR><BR>） | 拿**像素时钟**（本板 1,187,744 KHz）去比 **VP 输出 dclk 上限**（600,000 KHz），模式被判不支持并 <BR><BR>ASSERT<BR><BR> | **已修**：放宽到 1,300,000。原厂 VOP2 没有这个比较；权威校验在 <BR><BR>Vop2CalcDclk()<BR><BR>。本板实际 <BR><BR>dclk_out = 148,468 KHz<BR><BR> |
+
+## 排查过、确认没问题的
+
+| 检查点 | 位置 | 结论 |
+|---|---|---|
+| <BR><BR>ASSERT (CrtcId == 2)<BR><BR> | <BR><BR>Vop2Dxe.c:2076<BR><BR> | **合理**。原厂 DTS 就是 <BR><BR>dsi0_in_vp2<BR><BR>，<BR><BR>LcdGraphicsOutputDxe.c:383<BR><BR> 也硬编码 <BR><BR>CrtcID = 2<BR><BR> |
+| <BR><BR>ASSERT (CrtcState->CrtcID == 2)<BR><BR> | <BR><BR>Vop2Dxe.c:2844<BR><BR> | 同上 |
+| 连接器冲突断言（HDMI0+EDP0 等） | <BR><BR>RK3588Dxe/Display.c:55,63<BR><BR> | 本板只有 MIPI，不触发 |
+| <BR><BR>PcdDisplayModePresetDefault<BR><BR> | <BR><BR>RK3588Base.dsc.inc:306<BR><BR> | **已继承 <BR><BR>DISPLAY_MODE_NATIVE<BR><BR>**，会走面板的 <BR><BR>NativeMode<BR><BR>（<BR><BR>DwMipiDsi2Lib.c:1420<BR><BR> 填 <BR><BR>SinkInfo.PreferredMode<BR><BR>），不是 VESA 预置模式 |
+| 模式上限（分辨率） | <BR><BR>RockchipDisplay.h:46-49<BR><BR> | H 640–4096（3024 ✓）、V 480–4320（2016 ✓） |
+| <BR><BR>[Defines]<BR><BR> 缺字段 / GUID 重复 | 全部本地 .inf | 无（<BR><BR>tools/check_inf_sources.py<BR><BR>） |
+| PCD 跨文件重复定义 | 7 个（与 <BR><BR>RK3588Base.dsc.inc<BR><BR> 重合） | **合法**。上游 ROCK5B 同样覆盖 <BR><BR>PcdPlatformName<BR><BR> 等，DSC 后者生效 |
+
+## 已知限制（不是 bug，但要接受）
+
+| 限制 | 位置 | 影响 |
+|---|---|---|
+| **不支持旋转** | <BR><BR>LcdGraphicsOutputDxe.c:754-756<BR><BR>（<BR><BR>Rotation != 0<BR><BR> → <BR><BR>ASSERT(FALSE)<BR><BR>） | 若面板物理方向需要 90°，只能改代码或改 PCD，不能靠配置 |
+| 只支持 VP2 | <BR><BR>同上 + Vop2Dxe<BR><BR> | 多屏场景受限（本板单屏，无影响） |
+
+## 未覆盖
+
+- <BR><BR>RK3588Dxe/Display.c<BR><BR> 的 20 个断言只抽查了与模式相关的部分
+- 非显示子系统（PCIe / SDHCI / USB）没有做同类系统排查，只确认了 ASSERT 数量分布
+
+## 方法备忘（下次继续时用）
+
+1. <BR><BR>grep -n -B6 'ASSERT' <文件><BR><BR> —— 看每个断言前面的条件
+2. 区分三类：
+   - **编程不变量**（分配失败、参数 NULL）→ 安全
+   - **配置冲突**（HDMI+EDP 同时开）→ 看本板是否触发
+   - **硬件上限比较**（时钟/分辨率/尺寸）→ **重点怀疑对象**
+3. 对第三类，去原厂同名驱动里找是否有对应检查。**原厂没有而移植版有的，一律怀疑。
