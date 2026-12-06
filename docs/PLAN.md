@@ -56,7 +56,17 @@ bundle: /root/gift/mu-rk3588.bundle
 | M0-T4 | 隔行 <BR><BR>VActEndF1<BR><BR> 用 VDisplay | tri-vop2 #8 | 低（非隔行） |
 | M0-T5 | DCPHY APB 复位 | tri-dsi ②；需直接动 CRU | 低（软复位已覆盖） |
 | M0-T6 | <BR><BR>EDPI_TE_EN<BR><BR> 条件化 | tri-vop2 #7 | 无（video mode） |
-| M0-T7 | 复核 <BR><BR>check_unused_symbols<BR><BR> 的 564 条零引用 | 30 轮新增工具 | 中（需人工筛） |
+| M0-T7 | 复核零引用符号 | 已完成 → **无可执行缺口** | — |
+
+### M0 收尾结论（第 30 轮）
+
+- **M0-T1（per-window AXI id）推迟**：本固件主图层是 <BR><BR>ESMART0<BR><BR>，其
+  <BR><BR>axi_id = 0<BR><BR>，而该字段复位值就是 0 —— 写了等于没写。真正非零的
+  AXI id 在 Cluster 窗口（视频通路），本固件不用。**不值得引入无法验证的新代码。**
+- **M0-T7 结论**：<BR><BR>check_unused_symbols<BR><BR> 报的 564 条里，绝大部分是
+  <BR><BR>Vop2Regs.h<BR><BR> 寄存器地图的完整性定义（Cluster / SMART / HDR / AFBC / YUV），
+  本板用不到。<BR><BR>check_port_gaps.py<BR><BR>（"U-Boot 用了、EDK2 没用"）进一步收敛到
+  ~148 条，人工过了一遍，**没有新的可执行缺口**。
 
 ## 4. M2：启动 banner
 
