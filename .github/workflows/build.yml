@@ -26,7 +26,7 @@ jobs:
             build-essential uuid-dev nasm acpica-tools device-tree-compiler \
             gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
             mono-runtime ca-certificates-mono
-          gcc-aarch64-linux-gnu --version | head -1
+          aarch64-linux-gnu-gcc --version | head -1
           mono --version | head -1
           iasl -v 2>&1 | head -1 || true
 
@@ -35,6 +35,14 @@ jobs:
           python3 -m venv /opt/stuart-venv
           /opt/stuart-venv/bin/pip install --upgrade pip
           /opt/stuart-venv/bin/pip install edk2-pytool-library edk2-pytool-extensions
+          #
+          # MU BaseTools 的插件依赖（DebugMacroCheck 需要 regex 等）。
+          # 优先用官方 requirements；没有再兜底显式装。
+          #
+          if [ -f MU_BASECORE/BaseTools/pip-requirements.txt ]; then
+            /opt/stuart-venv/bin/pip install -r MU_BASECORE/BaseTools/pip-requirements.txt
+          fi
+          /opt/stuart-venv/bin/pip install regex
           echo /opt/stuart-venv/bin >> $GITHUB_PATH
 
       - name: stuart_setup
