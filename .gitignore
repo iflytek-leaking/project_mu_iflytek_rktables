@@ -1,4 +1,6 @@
 Build/
+MU_BASECORE/
+
 *.o
 *.a
 *.efi

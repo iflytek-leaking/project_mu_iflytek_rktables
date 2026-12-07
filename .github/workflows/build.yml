@@ -1,0 +1,72 @@
+name: Build (M1 - stuart / GCC5)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clone mu_basecore (release/202608)
+        run: |
+          git clone --depth 1 --shallow-submodules --recurse-submodules \
+            --branch release/202608 \
+            https://github.com/microsoft/mu_basecore.git MU_BASECORE
+          git -C MU_BASECORE log --oneline -1
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential uuid-dev nasm acpica-tools device-tree-compiler \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            mono-runtime ca-certificates-mono
+          gcc-aarch64-linux-gnu --version | head -1
+          mono --version | head -1
+          iasl -v 2>&1 | head -1 || true
+
+      - name: Install stuart (venv, 24.04 is PEP668-managed)
+        run: |
+          python3 -m venv /opt/stuart-venv
+          /opt/stuart-venv/bin/pip install --upgrade pip
+          /opt/stuart-venv/bin/pip install edk2-pytool-library edk2-pytool-extensions
+          echo /opt/stuart-venv/bin >> $GITHUB_PATH
+
+      - name: stuart_setup
+        run: stuart_setup -c Platforms/Rk3588Pkg/PlatformBuild.py
+
+      - name: stuart_update
+        run: stuart_update -c Platforms/Rk3588Pkg/PlatformBuild.py
+
+      - name: stuart_build (DEBUG / GCC5)
+        run: |
+          export GCC_AARCH64_PREFIX=aarch64-linux-gnu-
+          stuart_build -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC5
+
+      - name: List FV outputs
+        if: always()
+        run: find Build -name '*.Fv' -exec ls -la {} \; || true
+
+      - name: Upload FV (success)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BL33-FV
+          path: Build/**/FV/*.Fv
+          if-no-files-found: error
+
+      - name: Upload logs (always, for error iteration)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            Build/**/*.log
+            **/BUILD_ERROR*.txt
+          if-no-files-found: ignore
+          retention-days: 14
