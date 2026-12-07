@@ -18,6 +18,14 @@ jobs:
             --branch release/202608 \
             https://github.com/microsoft/mu_basecore.git MU_BASECORE
           git -C MU_BASECORE log --oneline -1
+          #
+          # 这两个 ext_dep 从 MU 的 Azure feed 拉，匿名经常 401/404。
+          # 本构建都不需要：nasm 只服务 IA32/X64（我们纯 AARCH64），
+          # iasl 用 apt 的 acpica-tools（在 PATH）。删掉让 stuart_update 跳过。
+          #
+          find MU_BASECORE -name '*.ext_dep' | while read f; do
+            grep -lq 'mu_nasm\|edk2-acpica-iasl' "$f" && rm -f "$f" && echo "removed: $f" || true
+          done
 
       - name: Install toolchain
         run: |
