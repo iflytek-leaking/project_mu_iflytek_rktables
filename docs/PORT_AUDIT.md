@@ -140,6 +140,38 @@ Debug 构建会直接挂住。本文件记录对 B 类的系统排查。
 - SSD 供电 <BR><BR>vcc2v5_pcie20<BR><BR> 的 <BR><BR>startup-delay-us = 5000<BR><BR>
   被链路训练前的 100ms stall 覆盖（<BR><BR>PciHostBridgeInit.c:699<BR><BR>），时序满足。
 
+
+
+## 构建期修复记录（M1，2026-12-08）
+
+首次构建（本地 aarch64 原生 + CI x86_64）暴露并修复的 12 类问题。
+完整清单见 git log `M1` 标签段；此处记录与**本审计文档条目的对应关系**：
+
+| M1 修复 | 对应审计条目 |
+|---|---|
+| DSC 位运算条件 5 处预计算（`&` 不被 stuart 支持） | 新增：B 类变体（工具链限制，非移植错误） |
+| `DEBUG_PRINT_ERROR_LEVEL_NO_INFO` 预计算 | 同上 |
+| `ACTIVE_PLATFORM/TARGET_ARCH` 被 `target.template` 模板默认值接管 | 新增：BaseTools 模板陷阱 |
+| `TOOL_CHAIN_TAG<BR><BR> GCC5→GCC（MU tools_def 3.06 删除 GCC5） | 新增：工具链版本差异 |
+| OpensslLib/BaseCryptLib/TlsLib → Null（MU basecore 无前两者） | 移植分类修正：这些类 MU 本就没有 |
+| PeilessSec 补 `Tpm2StartupLibNull` + Pei 版 ReportStatusCodeLib（SEC 兼容） | MU_CHANGE 适配 |
+| `DxeMemoryProtectionHobLib<BR><BR>/<BR><BR>PcdDatabaseLoaderLib<BR><BR>/<BR><BR>SecurityLockAuditLib<BR><BR>/<BR><BR>Hash2CryptoLib<BR><BR>/<BR><BR>MemoryTypeInfoSecVarCheckLib<BR><BR>/<BR><BR>DeviceStateLib<BR><BR>/<BR><BR>MemoryTypeInformationChangeLib<BR><BR>/<BR><BR>IoMmuLibNull` | MU 新增库类映射（8 个） |
+| `RegisterNonDiscoverableMmioDevice<BR><BR> 加 UniqueId 首参（4 处） | MU API 变更 |
+| `DmaMap<BR><BR> 5参→7参（EmbeddedPkg DmaLib，6 处） | MU API 变更 |
+| PlatformBm.c 补 3 个 MU BDS 钩子 | MU API 变更 |
+| FDF 注释 include 去除 `!` 字样 | 新增：FDF 解析器怪癖 |
+| Mu-nasm/iasl ext_dep 移除（feed 不可达，apt 替代） | CI 环境专属 |
+
+## tri-pcie 报告条目最终状态
+
+| # | 条目 | 最终处置 |
+|---|---|---|
+| 1 | 无 MEM64 ATU | **已修**：禁用 MemAbove4G 窗口声明 + 摘 MEM64_DECODE（强制分配器用已路由的 128MB MEM32） |
+| 2 | U-Boot 64-bit prefetch 窗不编 ATU | N/A（我们的 MEM64 已随 #1 关闭，行为与基线一致且无歧义） |
+| 3 | 链路 up 后无稳定等待 | **已修**：PERST 释放后 20ms（U-Boot :532 同值） |
+| 4 | 训练窗 1s vs 500ms、无重试 | 维持现状（双方都无重试+电源循环；上板后若见慢盘失败再加） |
+| 5 | aclk_dbi 门兜底存疑 | 维持现状（CON32 全开兜底；上板后用 link up 日志验证） |
+
 ## 未覆盖
 
 - <BR><BR>RK3588Dxe/Display.c<BR><BR> 的 20 个断言只抽查了与模式相关的部分
