@@ -12,6 +12,6 @@ docker run --rm -it \
     -v "$REPO:/work/repo" \
     -w /work/repo \
     "$IMAGE" \
-    bash -lc '        export WORKSPACE=/work;         export PACKAGES_PATH=/work/repo:/work/MU_BASECORE:/work/mu_plus;         stuart_setup -c Platforms/Rk3588Pkg/PlatformBuild.py &&         stuart_update -c Platforms/Rk3588Pkg/PlatformBuild.py &&         stuart_build -c Platforms/Rk3588Pkg/PlatformBuild.py             TOOL_CHAIN_TAG=GCC5     '
+    bash -lc '        export WORKSPACE=/work;         export PACKAGES_PATH=/work/repo:/work/MU_BASECORE:/work/mu_plus;         stuart_setup -c Platforms/Rk3588Pkg/PlatformBuild.py &&         stuart_update -c Platforms/Rk3588Pkg/PlatformBuild.py &&         stuart_build -c Platforms/Rk3588Pkg/PlatformBuild.py             TOOL_CHAIN_TAG=GCC     '
 
 echo "产物预期：Build/Rk3588Pkg/DEBUG_GCC5/FV/BL33_AP_UEFI.Fv"

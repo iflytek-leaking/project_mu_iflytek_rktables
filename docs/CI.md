@@ -10,7 +10,7 @@
    （PackagesPath 只需要它；**mu_plus 零引用，不拉**）
 2. apt 装 gcc-aarch64 / acpica-tools / dtc / mono
 3. venv 装 edk2-pytool-*（24.04 的 pip 是 PEP668 管控的，不能用 --user）
-4. <BT>stuart_setup<BT> → <BT>stuart_update<BT> → <BT>stuart_build TOOL_CHAIN_TAG=GCC5<BT>
+4. <BT>stuart_setup<BT> → <BT>stuart_update<BT> → <BT>stuart_build TOOL_CHAIN_TAG=GCC<BT>
 5. 产物：<BT>Build/**/FV/*.Fv<BT>（artifact <BT>BL33-FV<BT>）；失败时上传全部日志（<BT>build-logs<BT>）
 
 ## 启用步骤（需要用户提供）

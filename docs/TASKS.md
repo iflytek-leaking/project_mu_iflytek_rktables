@@ -10,7 +10,7 @@
 - [ ] **1.4** 拉 <BR><BR>mu_basecore<BR><BR> / <BR><BR>mu_plus<BR><BR>（release/202608），与仓库同级
 - [ ] **1.5** <BR><BR>export PACKAGES_PATH=$PWD:$PWD/../mu_basecore:$PWD/../mu_plus<BR><BR>
 - [ ] **1.6** <BR><BR>stuart_setup<BR><BR> → <BR><BR>stuart_update<BR><BR>
-- [ ] **1.7** <BR><BR>stuart_build -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC5<BR><BR>
+- [ ] **1.7** <BR><BR>stuart_build -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC<BR><BR>
 - [ ] **1.8** 第一个错误按 <BR><BR>docs/BUILD_RUNBOOK.md<BR><BR> §5 的 8 条对照
 - [ ] **1.9** 循环修到通过，**每条错误记进 §M1 日志**
 - [ ] **1.10** 确认 <BR><BR>FV/BL33_AP_UEFI.Fv<BR><BR> 大小 ≤ 0x500000

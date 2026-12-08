@@ -46,7 +46,7 @@ export GCC_AARCH64_PREFIX=aarch64-linux-gnu-
 
 stuart_setup  -c Platforms/Rk3588Pkg/PlatformBuild.py
 stuart_update -c Platforms/Rk3588Pkg/PlatformBuild.py
-stuart_build  -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC5
+stuart_build  -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC
 ```
 
 产物预期：`Build/Rk3588Pkg/DEBUG_GCC5/FV/BL33_AP_UEFI.Fv`
