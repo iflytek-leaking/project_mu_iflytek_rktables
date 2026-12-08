@@ -703,6 +703,13 @@ InitializePciHost (
   DEBUG ((DEBUG_INIT, "PCIe: Deassert reset\n"));
   PciePeReset (Segment, FALSE);
 
+  //
+  // PERST 释放后的稳定等待（U-Boot pcie_dw_rockchip.c:532 为 20ms）。
+  // 紧跟其后的 PciIsLinkUp 若立即为真，我们会跳过轮询里的 100ms，
+  // 直接读 CFG——设备侧链路状态寄存器此刻可能尚未就绪。
+  //
+  gBS->Stall (20000);
+
   /* Wait for link up */
   DEBUG ((DEBUG_INIT, "PCIe: Waiting for link up...\n"));
   for (Retry = 10; Retry != 0; Retry--) {
