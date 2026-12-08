@@ -23,6 +23,7 @@
 #define DWC3_GHWPARAMS1    0xC144
 #define DWC3_GHWPARAMS3    0xC14C
 #define DWC3_GHWPARAMS7    0xC15C
+#define DWC3_GFLADJ        0xC630
 #define DWC3_GUSB2PHYCFG(n)  (0xC200 + ((n) * 0x04))
 #define DWC3_GUSB3PIPECTL(n) (0xC2C0 + ((n) * 0x04))
 #define DWC3_GTXFIFOSIZ(n)   (0xC300 + ((n) * 0x04))

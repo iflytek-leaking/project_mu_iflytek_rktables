@@ -1,0 +1,53 @@
+#/** @file
+#
+#  DWC3 gadget driver (RK3588 usbdrd3_0): implements EFI_USB_DEVICE_PROTOCOL
+#  so the Type-C port enumerates as a CDC-ACM serial device on the PC.
+#
+#  Copyright (c) 2025, mu-rk3588 project
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+#**/
+
+[Defines]
+  INF_VERSION                    = 0x00010019
+  BASE_NAME                      = Dwc3GadgetDxe
+  FILE_GUID                      = c4620373-4567-4d27-9f68-240322ba0030
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = Dwc3GadgetDxeInitialize
+
+[Sources.common]
+  Dwc3GadgetDxe.c
+  Dwc3GadgetDxe.h
+  Dwc3Hw.h
+
+[Packages]
+  MdePkg/MdePkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  Silicon/Rockchip/RockchipPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CacheMaintenanceLib
+  DebugLib
+  IoLib
+  MemoryAllocationLib
+  PcdLib
+  TimerLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Protocols]
+  gUsbDeviceProtocolGuid            ## PRODUCES
+
+[Guids]
+  gEfiEventExitBootServicesGuid     ## ALWAYS_CONSUMED (exit boot cleanup)
+
+[Pcd]
+  gRockchipTokenSpaceGuid.PcdDwc3GadgetBaseAddress
+  gRockchipTokenSpaceGuid.CruBaseAddr
+
+[Depex]
+  gRockchipPlatformConfigAppliedProtocolGuid

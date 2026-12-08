@@ -1,0 +1,43 @@
+#/** @file
+#
+#  USB CDC-ACM log stream: owns the CDC descriptors, drives the DWC3
+#  gadget controller and pumps a ring buffer of log lines to the PC.
+#  Produces ROCKCHIP_USB_LOG_PROTOCOL for log producers.
+#
+#  Copyright (c) 2025, mu-rk3588 project
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+#**/
+
+[Defines]
+  INF_VERSION                    = 0x00010019
+  BASE_NAME                      = UsbLogDxe
+  FILE_GUID                      = 8bd3e3ad-82ef-44ee-8b62-668bb9ac1338
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = UsbLogDxeInitialize
+
+[Sources.common]
+  UsbLogDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  Silicon/Rockchip/RockchipPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  PrintLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Protocols]
+  gUsbDeviceProtocolGuid            ## CONSUMES
+  gRockchipUsbLogProtocolGuid       ## PRODUCES
+
+[Depex]
+  gUsbDeviceProtocolGuid

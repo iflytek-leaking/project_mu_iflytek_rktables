@@ -70,7 +70,7 @@ IMPLICIT_RE = re.compile(r"^\s*([A-Z][A-Z0-9_]{2,})\s*=\s*([^\s#]+)", re.M)
 def collect_defines(root: Path):
     vals = {}
     for p in root.rglob("*"):
-        if ".git" in p.parts or "MU_BASECORE" in p.parts:
+        if ".git" in p.parts or "MU_BASECORE" in p.parts or "MU_PLUS" in p.parts:
             continue
         if not (p.suffix == ".dsc" or p.name.endswith(".inc") or p.suffix == ".fdf"):
             continue
@@ -146,7 +146,7 @@ def collect_components(root: Path):
     """DSC [Components] 里的本地模块路径集合。"""
     mods = set()
     for p in root.rglob("*"):
-        if ".git" in p.parts or "MU_BASECORE" in p.parts:
+        if ".git" in p.parts or "MU_BASECORE" in p.parts or "MU_PLUS" in p.parts:
             continue
         if not (p.suffix == ".dsc" or p.name.endswith(".inc")):
             continue
@@ -185,7 +185,7 @@ def collect_mappings(root: Path):
     """类 → 实现（来自 DSC [LibraryClasses*]）。"""
     maps = {}
     for p in root.rglob("*"):
-        if ".git" in p.parts or "MU_BASECORE" in p.parts:
+        if ".git" in p.parts or "MU_BASECORE" in p.parts or "MU_PLUS" in p.parts:
             continue
         if not (p.suffix == ".dsc" or p.name.endswith(".inc")):
             continue

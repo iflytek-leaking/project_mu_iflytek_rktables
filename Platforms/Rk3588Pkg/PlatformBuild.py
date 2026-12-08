@@ -37,6 +37,7 @@ class CommonPlatform:
         ".",
         "Platforms",
         "MU_BASECORE",
+        "MU_PLUS",
     )
 
     @staticmethod

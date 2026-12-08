@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# 来自 MU_BASECORE / edk2 上游的包前缀，本地没有是正常的
+# 来自 MU_BASECORE / MU_PLUS / edk2 上游的包前缀，本地没有是正常的
 EXTERNAL = (
     "MdePkg/", "MdeModulePkg/", "ArmPkg/", "ArmPlatformPkg/", "EmbeddedPkg/",
     "SecurityPkg/", "UefiCpuPkg/", "NetworkPkg/", "ShellPkg/", "CryptoPkg/",
@@ -39,7 +39,7 @@ TOKEN = re.compile(r"\b([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:inf|dec|dsc|fdf|inc))\b
 
 def scan_files():
     return [p for p in ROOT.rglob("*")
-            if "MU_BASECORE" not in p.parts
+            if "MU_BASECORE" not in p.parts and "MU_PLUS" not in p.parts
             if p.suffix in (".dsc", ".fdf", ".inf", ".dec", ".inc")]
 
 
@@ -63,7 +63,7 @@ def strip_line_comments(text: str) -> str:
 def check_asl_includes(problems):
     acpi_dir = ROOT / "Silicon/Rockchip/RK3588/AcpiTables"
     for f in ROOT.rglob("*.asl"):
-        if ".git" in f.parts or "MU_BASECORE" in f.parts:
+        if ".git" in f.parts or "MU_BASECORE" in f.parts or "MU_PLUS" in f.parts:
             continue
         text = strip_line_comments(f.read_text(errors="ignore"))
         for name in ASL_INC.findall(text):
@@ -109,7 +109,7 @@ def main() -> int:
 
     # Python 语法
     for py in ROOT.rglob("*.py"):
-        if "MU_BASECORE" in py.parts:
+        if "MU_BASECORE" in py.parts or "MU_PLUS" in py.parts:
             continue
         try:
             py_compile.compile(str(py), cfile=tempfile.mktemp(), doraise=True)

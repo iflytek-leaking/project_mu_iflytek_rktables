@@ -48,7 +48,7 @@ def main():
     errors, warns = [], []
 
     for p in root.rglob("*"):
-        if ".git" in p.parts or "MU_BASECORE" in p.parts:
+        if ".git" in p.parts or "MU_BASECORE" in p.parts or "MU_PLUS" in p.parts:
             continue
         rel = p.relative_to(root).as_posix()
         if not rel.startswith(LOCAL_PREFIXES):

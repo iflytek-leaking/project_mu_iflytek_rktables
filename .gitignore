@@ -1,5 +1,6 @@
 Build/
 MU_BASECORE/
+MU_PLUS/
 
 *.o
 *.a
