@@ -19,7 +19,7 @@ bundle: /root/gift/mu-rk3588.bundle
 | 阶段 | 目标 | 入口条件 | 退出判据（可验证） |
 |---|---|---|---|
 | **M0** 静态骨架 | 源码完整、配置自洽 | 无 | 六个校验器全绿 ✅ **已完成** |
-| **M1** 编译通过 | 产出 BL33 FV | 一台装 mono 的机器 | <BR><BR>stuart_build<BR><BR> 退出码 0，且 FV ≤ 5 MB |
+| **M1** 编译通过 | 产出 BL33 FV | ~~一台装 mono 的机器~~ | ✅ **2026-12-08 达成**（本地 aarch64 原生 + CI x86_64 双通道；FV=5.0MiB 恰满 FD 区；CI run 47965058778 绿） |
 | **M2** 启动 banner | 串口出现 UEFI 版本行 | M1 + 真机 + 串口 | 串口 1500000 打出 <BR><BR>UEFI firmware (version ...)<BR><BR> |
 | **M3** 面板点亮 | 屏幕出现画面 | M2 | 串口有 <BR><BR>NT36532E prepared<BR><BR>，屏幕有 EFI 图形输出 |
 | **M4** ACPI + OS | OS 能看到设备 | M3 | ACPI 表被解析，eMMC/PCIe/USB 可用 |
