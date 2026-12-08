@@ -70,6 +70,8 @@ UsbHcAllocMemBlock (
              MapOperationBusMasterCommonBuffer,
              BufHost,
              &Bytes,
+             0,
+             0,
              &MappedAddr,
              &Mapping
              );

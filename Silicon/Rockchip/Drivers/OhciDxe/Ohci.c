@@ -425,7 +425,7 @@ OhciControlTransfer (
   if (Request != NULL) {
     ReqMapLength = sizeof (EFI_USB_DEVICE_REQUEST);
     MapOp        = MapOperationBusMasterRead;
-    Status       = DmaMap (MapOp, (UINT8 *)Request, &ReqMapLength, &ReqMapPhyAddr, &ReqMapping);
+    Status       = DmaMap (MapOp, (UINT8 *)Request, &ReqMapLength, 0, 0, &ReqMapPhyAddr, &ReqMapping);
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_INFO, "OhciControlTransfer: Fail to Map Request Buffer\r\n"));
       goto FREE_ED_BUFF;
@@ -462,7 +462,7 @@ OhciControlTransfer (
 
   DataMapLength = *DataLength;
   if ((Data != NULL) && (DataMapLength != 0)) {
-    Status = DmaMap (MapOp, Data, &DataMapLength, &DataMapPhyAddr, &DataMapping);
+    Status = DmaMap (MapOp, Data, &DataMapLength, 0, 0, &DataMapPhyAddr, &DataMapping);
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_INFO, "OhciControlTransfer: Fail To Map Data Buffer\r\n"));
       goto FREE_TD_BUFF;
@@ -777,7 +777,7 @@ OhciBulkTransfer (
 
   if (Data != NULL) {
     MapLength = *DataLength;
-    Status    = DmaMap (MapOp, TransferData, &MapLength, &MapPyhAddr, &Mapping);
+    Status    = DmaMap (MapOp, TransferData, &MapLength, 0, 0, &MapPyhAddr, &Mapping);
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_INFO, "OhciBulkTransfer: Fail to Map Data Buffer for Bulk\r\n"));
       goto FREE_ED_BUFF;
@@ -1044,6 +1044,8 @@ OhciInterruptTransfer (
                 MapOperationBusMasterWrite,
                 UCBuffer,
                 &MapLength,
+                0,
+                0,
                 &MapPyhAddr,
                 &Mapping
                 );
@@ -2295,6 +2297,8 @@ OHCIDriverBindingStart (
              MapOperationBusMasterCommonBuffer,
              Buf,
              &Bytes,
+             0,
+             0,
              &PhyAddr,
              &Map
              );

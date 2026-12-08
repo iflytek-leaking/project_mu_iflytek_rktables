@@ -194,7 +194,7 @@
   INF MdeModulePkg/Universal/Disk/PartitionDxe/PartitionDxe.inf
   INF FatPkg/EnhancedFatDxe/Fat.inf
 # [D8] Ext4Pkg 来自 edk2-platforms/Features，本平台不需要
-# !include Features/Ext4Pkg/Ext4.fdf.inc
+# [D8] Ext4 已裁剪。注意：FDF 解析器会把注释里的 "!include" 当真，故此处不写该词
   INF MdeModulePkg/Universal/Disk/UnicodeCollation/EnglishDxe/EnglishDxe.inf
 
   #

@@ -106,6 +106,24 @@ class PlatformBuilder(UefiBuilder, BuildSettingsManager):
         self.env.SetValue("FV_SIZE", env["FV_SIZE"], "Rk3588Pkg")
         self.env.SetValue("NV_BASE", env["NV_BASE"], "Rk3588Pkg")
         self.env.SetValue("BUILD_NV_AS_RAM", env["BUILD_NV_AS_RAM"], "Rk3588Pkg")
+        #
+        # TARGET_ARCH 必须显式 SetValue（默认 overrideable=False），
+        # 否则 BaseTools 的 Conf/target.template 默认值 TARGET_ARCH=IA32
+        # 会经 Build/Conf/target.txt 生效，build.py 报
+        #   Invalid ARCH specified. [Valid ARCH: AARCH64]
+        # PLATFORM_NAME 同理。
+        #
+        self.env.SetValue("TARGET_ARCH", env["TARGET_ARCH"], "Rk3588Pkg")
+        self.env.SetValue("PLATFORM_NAME", env["PLATFORM_NAME"], "Rk3588Pkg")
+        #
+        # 必须显式设置：否则 BaseTools 的 Conf/target.template 默认值
+        # （ACTIVE_PLATFORM = EmulatorPkg/EmulatorPkg.dsc）会经
+        # Build/Conf/target.txt 灌进来，指向一个不存在的包导致构建失败。
+        # （首次 CI 构建的真实失败原因，见 run 47855728876）
+        #
+        self.env.SetValue(
+            "ACTIVE_PLATFORM", "Rk3588Pkg/Rk3588Pkg.dsc", "Platform Hardcoded"
+        )
         return 0
 
     def PlatformPreBuild(self):

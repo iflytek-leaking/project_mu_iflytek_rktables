@@ -287,6 +287,7 @@ DwcSdhciDxeInitialize (
   MmioWrite32 (EMMC_DLL_STRBIN, 0);
 
   Status = RegisterNonDiscoverableMmioDevice (
+             0,  // MU_CHANGE: 新增 UniqueId 参数（单控制器）
              NonDiscoverableDeviceTypeSdhci,
              NonDiscoverableDeviceDmaTypeNonCoherent,
              NULL,

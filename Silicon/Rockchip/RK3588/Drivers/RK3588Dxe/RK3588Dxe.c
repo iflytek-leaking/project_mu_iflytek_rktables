@@ -129,6 +129,7 @@ InstallSataDevices (
       MmioOr32 (AhciReg[Index] + SATA_CMD, SATA_CMD_FBSCP);
 
       RegisterNonDiscoverableMmioDevice (
+        Index,  // MU_CHANGE: 新增 UniqueId 参数
         NonDiscoverableDeviceTypeAhci,
         NonDiscoverableDeviceDmaTypeNonCoherent,
         NULL,

@@ -365,7 +365,11 @@ UsbEndOfDxeCallback (
                          XhciControllerAddrArrayPtr[Index + 2] << 16 |
                          XhciControllerAddrArrayPtr[Index + 3] << 24;
 
+    //
+    // MU_CHANGE：RegisterNonDiscoverableMmioDevice 新增首个 UniqueId 参数。
+    //
     Status = RegisterNonDiscoverableMmioDevice (
+               Index,
                NonDiscoverableDeviceTypeXhci,
                NonDiscoverableDeviceDmaTypeNonCoherent,
                InitializeXhciController,
@@ -392,6 +396,7 @@ UsbEndOfDxeCallback (
     OhciControllerAddr = EhciControllerAddr + PcdGet32 (PcdOhciSize);
 
     Status = RegisterNonDiscoverableMmioDevice (
+               Index,
                NonDiscoverableDeviceTypeEhci,
                NonDiscoverableDeviceDmaTypeNonCoherent,
                NULL,

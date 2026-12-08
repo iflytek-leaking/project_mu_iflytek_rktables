@@ -1286,3 +1286,40 @@ PlatformBootManagerUnableToBoot (
     EfiBootManagerBoot (&BootManagerMenu);
   }
 }
+
+/**
+  MU_CHANGE: MU BdsEntry.c calls this hook at BDS entry.  No platform-specific entry action for this board.
+**/
+VOID
+EFIAPI
+PlatformBootManagerBdsEntry (
+  VOID
+)
+{
+  return;
+}
+
+/**
+  MU_CHANGE: platform processing after a boot option completes.
+**/
+VOID
+EFIAPI
+PlatformBootManagerProcessBootCompletion (
+  IN EFI_BOOT_MANAGER_LOAD_OPTION  *BootOption
+)
+{
+  return;
+}
+
+/**
+  MU_CHANGE: priority boot (hotkey). This board uses the ADC volume keys
+  plus the boot menu instead.
+**/
+VOID
+EFIAPI
+PlatformBootManagerPriorityBoot (
+  UINT16  **BootNext
+)
+{
+  return;
+}

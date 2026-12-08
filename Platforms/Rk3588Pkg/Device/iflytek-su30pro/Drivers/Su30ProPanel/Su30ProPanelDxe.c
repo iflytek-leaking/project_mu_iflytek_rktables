@@ -65,12 +65,12 @@ PanelResetWrite (
 
       panel_simple_regulator_enable(p);   // VSP/VSN
       msleep(15);
-      reset = 1;  msleep(delay.reset /*5*/);
+      reset = 1;  msleep(delay.reset = 5ms);
       reset = 0;
       msleep(1);
       reset = 1;  msleep(1);
       reset = 0;
-      msleep(delay.init /*10*/);
+      msleep(delay.init = 10ms);
 
   注意：序列**以 logical 0 结尾**（低有效 = 复位处于断言态）。这与
   “初始化前应释放复位”的直觉相反，但原厂驱动就是这样，量产机正常。
@@ -146,7 +146,7 @@ STATIC ROCKCHIP_DSI_PANEL_PROTOCOL  mSu30ProPanel = {
   .VersionMajor = 1,
   .VersionMinor = 2,
 
-  .InitSequence       = mSu30ProPanelInitSeq,
+  .InitSequence       = (UINT8 *)mSu30ProPanelInitSeq,
   .InitSequenceLength = SU30PRO_PANEL_INIT_SEQ_LEN,
 
   .NativeMode = {

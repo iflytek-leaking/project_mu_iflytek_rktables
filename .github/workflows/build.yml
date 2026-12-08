@@ -62,7 +62,7 @@ jobs:
 
       - name: stuart_build (DEBUG / GCC5)
         run: |
-          export GCC_AARCH64_PREFIX=aarch64-linux-gnu-
+          export GCC_AARCH64_PREFIX=/usr/bin/aarch64-linux-gnu-
           stuart_build -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC5
 
       - name: List FV outputs

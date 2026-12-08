@@ -50,7 +50,12 @@
 
   DEFINE DEBUG_PRINT_INFO_MODULE_EXCLUDE = 0x00000370
 
-  DEFINE DEBUG_PRINT_ERROR_LEVEL_NO_INFO = $(DEBUG_PRINT_ERROR_LEVEL) & ~0x00000040
+  #
+  # 注意：stuart 的 DSC 解析器不支持位运算（& | ~），这里预计算
+  #   0x80000047 & ~0x00000040 = 0x80000007
+  # 改 DEBUG_PRINT_ERROR_LEVEL 时需同步改这里。
+  #
+  DEFINE DEBUG_PRINT_ERROR_LEVEL_NO_INFO = 0x80000007
 
   #
   # DEBUG_ASSERT_ENABLED       0x01
@@ -218,13 +223,45 @@
   SortLib|MdeModulePkg/Library/UefiSortLib/UefiSortLib.inf
 
   CapsuleLib|MdeModulePkg/Library/DxeCapsuleLibNull/DxeCapsuleLibNull.inf
-  OpensslLib|CryptoPkg/Library/OpensslLib/OpensslLib.inf
+  #
+  # MU 特有：内存保护 HOB 库（DxeMain 需要）。DXE 用真实现，其余模块用 Null。
+  #
+  DxeMemoryProtectionHobLib|MdeModulePkg/Library/MemoryProtectionHobLib/DxeMemoryProtectionHobLib.inf
+  MemoryProtectionHobLib|MdeModulePkg/Library/MemoryProtectionHobLibNull/DxeMemoryProtectionHobLibNull.inf
+  PcdDatabaseLoaderLib|MdeModulePkg/Library/PcdDatabaseLoaderLib/Dxe/PcdDatabaseLoaderLibDxe.inf
+  SecurityLockAuditLib|MdeModulePkg/Library/SecurityLockAuditLibNull/SecurityLockAuditLibNull.inf
+  #
+  # MU 的 ResetSystemRuntimeDxe 要求 HwResetSystemLib（edk2 原生是 ResetSystemLib）。
+  # 本板有按寄存器实现的 ResetSystemLib（GPIO/CRU 复位），但类名不同。
+  # 先映射到 PSCI 版（BL31 提供 PSCI SYSTEM_RESET；符合"不改 BL31"约束）。
+  #
+  HwResetSystemLib|ArmPkg/Library/ArmPsciResetSystemLib/ArmPsciResetSystemLib.inf
+  #
+  # Hash2DxeCrypto（上游 Network 栈带的 UEFI-2.7 hash2 协议驱动）在 MU 里
+  # 走 DxeHash2CryptoLib（依赖 onecrypto）。先用 Null 实现，需要真 hash 时再换。
+  #
+  Hash2CryptoLib|SecurityPkg/Library/BaseHash2CryptoLibNull/BaseHash2CryptoLibNull.inf
+  MemoryTypeInfoSecVarCheckLib|MdeModulePkg/Library/MemoryTypeInfoSecVarCheckLib/MemoryTypeInfoSecVarCheckLib.inf
+  DeviceStateLib|MdeModulePkg/Library/DeviceStateLib/DeviceStateLib.inf
+  MemoryTypeInformationChangeLib|MdeModulePkg/Library/MemoryTypeInformationChangeLibNull/MemoryTypeInformationChangeLibNull.inf
+  #
+  # 本板无 IOMMU（无 SMMU/vIOMMU 场景），USB 驱动的 IoMmu 用 Null。
+  #
+  IoMmuLib|MdeModulePkg/Library/IoMmuLibNull/IoMmuLibNull.inf
+  #
+  # 注意：MU basecore **没有** OpensslLib（TianoCore edk2 才有）。
+  # 这三条是上游 edk2-rockchip 照搬来的死映射——本构建的 crypto 消费者
+  # 只有 GmacPlatformDxe（被 RK3588_GMAC_ENABLE=FALSE 关闭）。
+  # 若未来链接期出现 BaseCryptLib 符号缺失，换 MU 的
+  #   BaseCryptLib|CryptoPkg/Library/BaseCryptLibOnOneCrypto/BaseCryptLibOnOneCrypto.inf
+  # （onecrypto-bin extdep 已在环境中验证可用）。
+  #
   RngLib|MdeModulePkg/Library/BaseRngLibTimerLib/BaseRngLibTimerLib.inf
   ArmTrngLib|ArmPkg/Library/ArmTrngLib/ArmTrngLib.inf
   IntrinsicLib|CryptoPkg/Library/IntrinsicLib/IntrinsicLib.inf
-  BaseCryptLib|CryptoPkg/Library/BaseCryptLib/BaseCryptLib.inf
+  BaseCryptLib|CryptoPkg/Library/BaseCryptLibNull/BaseCryptLibNull.inf
   FmpAuthenticationLib|SecurityPkg/Library/FmpAuthenticationLibPkcs7/FmpAuthenticationLibPkcs7.inf
-  TlsLib|CryptoPkg/Library/TlsLib/TlsLib.inf
+  TlsLib|CryptoPkg/Library/TlsLibNull/TlsLibNull.inf
   #PlatformFlashAccessLib|Silicon/Rockchip/Library/PlatformFlashAccessLib/PlatformFlashAccessLibDxe.inf
 
   ImagePropertiesRecordLib|MdeModulePkg/Library/ImagePropertiesRecordLib/ImagePropertiesRecordLib.inf
@@ -482,6 +519,21 @@ FspiLib|Silicon/Rockchip/Library/FspiLib/FspiLib.inf
     <LibraryClasses>
       NULL|MdeModulePkg/Library/LzmaCustomDecompressLib/LzmaCustomDecompressLib.inf
       PeilessSecMeasureLib|SecurityPkg/Library/PeilessSecMeasureLib/PeilessSecMeasureLibNull.inf
+      #
+      # MU_CHANGE 标记：PeilessSec.inf 额外要求 Tpm2StartupLib（MU 加的）。
+      # 本板无 TPM（D9/无 TPM 约束），Tpm2StartupLib 只在头文件/桩层面被引用，
+      # 编进库里不影响行为。
+      #
+      #
+      # MU 在 PeilessSec.inf 里加了 MU_CHANGE 的 Tpm2StartupLib 依赖。
+      # 本板无 TPM，直接用 MU 提供的 Null 实现。
+      #
+      Tpm2StartupLib|SecurityPkg/Library/Tpm2StartupLibNull/Tpm2StartupLibNull.inf
+      #
+      # Null 版若仍声明 ReportStatusCodeLib，全局 DXE 实现对 SEC 模块非法，
+      # 这里用 Pei 版覆盖（LIBRARY_CLASS 明确含 SEC）。
+      #
+      ReportStatusCodeLib|MdeModulePkg/Library/PeiReportStatusCodeLib/PeiReportStatusCodeLib.inf
   }
 
   #
@@ -492,7 +544,7 @@ FspiLib|Silicon/Rockchip/Library/FspiLib/FspiLib.inf
       NULL|MdeModulePkg/Library/DxeCrc32GuidedSectionExtractLib/DxeCrc32GuidedSectionExtractLib.inf
 
     <PcdsFixedAtBuild>
-!if $(DEBUG_PRINT_INFO_MODULE_EXCLUDE) & $(DEBUG_MODULE_DXEMAIN)
+!if TRUE  # stuart 预计算：0x370 & DEBUG_MODULE_DXEMAIN != 0
       gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|$(DEBUG_PRINT_ERROR_LEVEL_NO_INFO)
 !endif
   }
@@ -651,7 +703,7 @@ FspiLib|Silicon/Rockchip/Library/FspiLib/FspiLib.inf
 
   MdeModulePkg/Bus/Usb/UsbBusDxe/UsbBusDxe.inf {
     <PcdsFixedAtBuild>
-!if $(DEBUG_PRINT_INFO_MODULE_EXCLUDE) & $(DEBUG_MODULE_USBBUSDXE)
+!if TRUE  # stuart 预计算：0x370 & DEBUG_MODULE_USBBUSDXE != 0
       gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|$(DEBUG_PRINT_ERROR_LEVEL_NO_INFO)
 !endif
   }
@@ -704,13 +756,13 @@ FspiLib|Silicon/Rockchip/Library/FspiLib/FspiLib.inf
   MdeModulePkg/Universal/Disk/DiskIoDxe/DiskIoDxe.inf
   MdeModulePkg/Universal/Disk/PartitionDxe/PartitionDxe.inf {
     <PcdsFixedAtBuild>
-!if $(DEBUG_PRINT_INFO_MODULE_EXCLUDE) & $(DEBUG_MODULE_PARTITIONDXE)
+!if TRUE  # stuart 预计算：0x370 & DEBUG_MODULE_PARTITIONDXE != 0
       gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|$(DEBUG_PRINT_ERROR_LEVEL_NO_INFO)
 !endif
   }
   FatPkg/EnhancedFatDxe/Fat.inf
 # [D8] Ext4Pkg 来自 edk2-platforms/Features，本平台不需要
-# !include Features/Ext4Pkg/Ext4.dsc.inc
+# [D8] Ext4 已裁剪（DSC 侧同样不写 "!include" 字样以防解析器误读）
   MdeModulePkg/Universal/Disk/UnicodeCollation/EnglishDxe/EnglishDxe.inf
 
   #
@@ -734,7 +786,7 @@ FspiLib|Silicon/Rockchip/Library/FspiLib/FspiLib.inf
     <LibraryClasses>
       NULL|Silicon/Rockchip/Drivers/NetworkStackConfigDxe/NetworkStackEnabledLib.inf
     <PcdsFixedAtBuild>
-!if $(DEBUG_PRINT_INFO_MODULE_EXCLUDE) & $(DEBUG_MODULE_SNPDXE)
+!if TRUE  # stuart 预计算：0x370 & DEBUG_MODULE_SNPDXE != 0
       gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|$(DEBUG_PRINT_ERROR_LEVEL_NO_INFO)
 !endif
   }
@@ -744,7 +796,7 @@ FspiLib|Silicon/Rockchip/Library/FspiLib/FspiLib.inf
     <LibraryClasses>
       NULL|Silicon/Rockchip/Drivers/NetworkStackConfigDxe/NetworkStackEnabledLib.inf
     <PcdsFixedAtBuild>
-!if $(DEBUG_PRINT_INFO_MODULE_EXCLUDE) & $(DEBUG_MODULE_MNPDXE)
+!if TRUE  # stuart 预计算：0x370 & DEBUG_MODULE_MNPDXE != 0
       gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|$(DEBUG_PRINT_ERROR_LEVEL_NO_INFO)
 !endif
   }
