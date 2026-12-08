@@ -91,7 +91,7 @@ def collect(root: Path):
     for p in root.rglob("*"):
         if p.suffix not in (".dsc", ".fdf", ".inc", ".dec"):
             continue
-        if ".git" in p.parts:
+        if ".git" in p.parts or "MU_BASECORE" in p.parts:
             continue
         try:
             text = p.read_text(errors="ignore")
@@ -117,7 +117,7 @@ def parse_dec_defaults(root: Path):
     defaults = {}
     pat = re.compile(r"^\s*g[A-Za-z0-9]+TokenSpaceGuid\.([A-Za-z0-9_]+)\|([^|]+)\|", re.M)
     for p in root.rglob("*.dec"):
-        if ".git" in p.parts:
+        if ".git" in p.parts or "MU_BASECORE" in p.parts:
             continue
         for m in pat.finditer(p.read_text(errors="ignore")):
             defaults.setdefault(m.group(1), m.group(2).strip())

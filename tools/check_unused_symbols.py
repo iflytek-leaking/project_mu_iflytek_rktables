@@ -41,7 +41,7 @@ def strip_comments(t):
 
 def local_files(root, suffixes):
     for p in root.rglob("*"):
-        if ".git" in p.parts or p.suffix not in suffixes:
+        if ".git" in p.parts or "MU_BASECORE" in p.parts or p.suffix not in suffixes:
             continue
         rel = p.relative_to(root).as_posix()
         if rel.startswith(LOCAL_PREFIXES):
