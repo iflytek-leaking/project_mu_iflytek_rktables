@@ -190,8 +190,14 @@ PciHostBridgeGetRootBridges (
     mPciRootBridges[Loop].DmaAbove4G            = TRUE;
     mPciRootBridges[Loop].NoExtendedConfigSpace = FALSE;
     mPciRootBridges[Loop].ResourceAssigned      = FALSE;
-    mPciRootBridges[Loop].AllocationAttributes  = EFI_PCI_HOST_BRIDGE_COMBINE_MEM_PMEM |
-                                                  EFI_PCI_HOST_BRIDGE_MEM64_DECODE;
+    //
+    // MEM64_DECODE 关闭：ATU 只编了 CFG0/CFG1/IO/MEM32 四个窗口
+    // （PciHostBridgeInit.c:655-686），MemAbove4G 无任何路由——
+    // 若分配器把 64 位 BAR（NVMe 常见）放进 >4G 窗，设备无法访问。
+    // U-Boot 基线同样不编 MEM64 ATU（DTS 的 >4G 窗按 PREFETCH 丢弃）。
+    // 因此不声明该窗口，强制分配器使用已路由的 128MB MEM32 窗
+    // （本板 SSD 16KB + WiFi ~1MB BAR，容量充足）。
+    mPciRootBridges[Loop].AllocationAttributes  = EFI_PCI_HOST_BRIDGE_COMBINE_MEM_PMEM;
 
     mPciRootBridges[Loop].Bus.Base  = PCIE_BUS_BASE (Idx);
     mPciRootBridges[Loop].Bus.Limit = PCIE_BUS_LIMIT (Idx);
@@ -204,8 +210,11 @@ PciHostBridgeGetRootBridges (
     mPciRootBridges[Loop].Mem.Limit       = mPciRootBridges[Loop].Mem.Base + PCIE_MEM32_SIZE - 1;
     mPciRootBridges[Loop].Mem.Translation = MAX_UINT64 - PCIE_MEM32_TRANSLATION (Idx) + 1;
 
-    mPciRootBridges[Loop].MemAbove4G.Base  = PCIE_MEM64_BASE (Idx);
-    mPciRootBridges[Loop].MemAbove4G.Limit = mPciRootBridges[Loop].MemAbove4G.Base + PCIE_MEM64_SIZE - 1;
+    //
+    // MemAbove4G 禁用（Base=MAX_UINT64, Limit=0，与 PMem 同一惯例）：
+    // 无 MEM64 ATU 路由（见 AllocationAttributes 处注释）。
+    mPciRootBridges[Loop].MemAbove4G.Base  = MAX_UINT64;
+    mPciRootBridges[Loop].MemAbove4G.Limit = 0;
 
     mPciRootBridges[Loop].PMem.Base         = MAX_UINT64;
     mPciRootBridges[Loop].PMem.Limit        = 0;
