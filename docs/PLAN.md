@@ -127,6 +127,37 @@ bundle: /root/gift/mu-rk3588.bundle
 2. **M1-T2/T3**：找一台装 mono 的机器跑 <BR><BR>stuart_build<BR><BR>
 3. 同时可做 **M0-T2**（10bpc dither），这是唯一还可能影响画面的静态项
 
+## 9.5 mu_plus 与 BootShim 路线（第 50 轮新增，对照 Project-Silicium/Mu-Silicium）
+
+触发：用户提出用 USB 虚拟串口（DWC3 gadget，子智能体实现中）替代缺失的串口 TTL；
+      同时 Mu-Silicium（Qualcomm/MTK/Nvidia 的 MU 真机项目）的库映射矩阵独立验证了我们的 M1 修复（9/11 同向）。
+
+### mu_plus（Common/Mu @ release/202608）
+
+| 项 | 内容 | 前置 |
+|---|---|---|
+| P1.1 | 克隆 + PackagesPath 接入（PlatformBuild/CI/runbook） | dwc3-gadget 合入（DSC 文件冲突） |
+| P1.2 | 免费升级：MemoryTypeInformationChangeLib→MsCorePkg 真、SecurityLockAuditLib→DebugMessage 变体 | P1.1 |
+| P1.3 | DEBUG+RELEASE 构建验证 + 七校验器 | P1.2 |
+| P2 | ColorBarDisplayDeviceStateLib（屏显调试 = 『屏幕打印』MU 原生方案，需 GOP 管道） | M3 面板点亮后 |
+| P3 | AdvLoggerPkg（日志内存缓冲 → USB CDC 流，与 gadget 绝配） | P1.3 + dwc3-gadget |
+
+### BootShim（Mu-Silicium 的自搬运跳板）
+
+- 语义：bootloader 加载地址 ≠ UEFI 链接基址时，自搬运 FD_SIZE 到 FD_BASE 再跳转；
+  可选生成 ARM64 kernel header（供 ABL 按 boot.img 识别）。
+| 项 | 内容 |
+|---|---|
+| B1 | 以 FD_BASE=0x400000/FD_SIZE=0x500000 编译验证 |
+| B2 | 归档 tools/bootshim/ + 使用场景文档（U-Boot 无 boot_fit 走 ABL 时；FIT 签名校验风险） |
+| B3 | 不接入主链——boot_fit 原生搬运已覆盖（fit.c:216-243） |
+
+### Mu-Silicium 参考价值结论
+
+- 库映射矩阵 9/11 与我们 M1 修复同向（独立验证）；
+- 升级选项：MsCorePkg 真 MemoryTypeInfoChange、SecurityLockAudit DebugMessage 变体、自建 OpensslPkg（真 openssl）；
+- 屏显调试的 MU 原生方案 = MsGraphicsPkg/ColorBarDisplayDeviceStateLib（对应『屏幕打印』）。
+
 ## 10. 变更记录
 
 | 轮次 | 变更 |
@@ -134,3 +165,4 @@ bundle: /root/gift/mu-rk3588.bundle
 | 1 | 初版计划（Phase 0-4） |
 | 13 | 定案 D1–D13 |
 | 29 | **重写**：改为 M0–M5 阶段制，加入任务表、并行化方案、风险册 |
+| 50 | 新增 §9.5：mu_plus 接入路线与 BootShim 备用方案（对照 Mu-Silicium） |
