@@ -49,7 +49,7 @@ stuart_update -c Platforms/Rk3588Pkg/PlatformBuild.py
 stuart_build  -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC
 ```
 
-产物预期：`Build/Rk3588Pkg/DEBUG_GCC5/FV/BL33_AP_UEFI.Fv`
+产物预期：`Build/Rk3588Pkg/DEBUG_GCC/FV/BL33_AP_UEFI.Fv`
 
 ## 5. 已知会炸的点（按概率排序）
 
@@ -68,7 +68,7 @@ stuart_build  -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC
 
 ```bash
 # 打成 FIT（load/entry 必须是 0x00400000）
-tools/make_fit.sh Build/Rk3588Pkg/DEBUG_GCC5/FV/BL33_AP_UEFI.Fv \
+tools/make_fit.sh Build/Rk3588Pkg/DEBUG_GCC/FV/BL33_AP_UEFI.Fv \
                  /path/to/rk3588s-su30pro.dtb  out/
 
 # 零写入测试（不碰任何分区）

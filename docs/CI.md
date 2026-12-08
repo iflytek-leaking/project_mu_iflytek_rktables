@@ -35,7 +35,7 @@
 |---|---|---|
 | 1 | <BT>MU_BASECORE<BT> 深度/分支名错 | release/202608 已核实存在 |
 | 2 | CryptoPkg/SecurityPkg 需要 mbedtls 子模块 | clone 已带 <BT>--recurse-submodules<BT> |
-| 3 | GCC5 工具链宏与 MU 的 tools_def 不匹配 | <BT>GCC_AARCH64_PREFIX<BT> 已设 |
+| 3 | GCC 工具链（MU 3.06 移除了 GCC5，统一为 GCC） | <BT>GCC_AARCH64_PREFIX<BT> 已设 |
 | 4 | iasl 语法（我们的 Dsdt.asl 15 个 include） | Actions 装 acpica-tools，与本地一致 |
 | 5 | 缺 <BT>PcdFvBaseAddress<BT> 类布局 PCD | FDF 布局自动生成，已核实 |
 

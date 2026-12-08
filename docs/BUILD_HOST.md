@@ -54,7 +54,7 @@ export PACKAGES_PATH=$PWD:$PWD/../mu_basecore:$PWD/../mu_plus
 export GCC_AARCH64_PREFIX=/usr/bin/            # 注意：前缀与 TOOL_CHAIN_TAG 必须配对
 stuart_setup  -c Platforms/Rk3588Pkg/PlatformBuild.py
 stuart_update -c Platforms/Rk3588Pkg/PlatformBuild.py
-stuart_build  -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC5
+stuart_build  -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC
 ```
 
 ## 仍需注意

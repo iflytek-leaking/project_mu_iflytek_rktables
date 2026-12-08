@@ -1,4 +1,4 @@
-name: Build (M1 - stuart / GCC5)
+name: Build (M1 - stuart / GCC)
 
 on:
   push:
@@ -60,7 +60,7 @@ jobs:
       - name: stuart_update
         run: stuart_update -c Platforms/Rk3588Pkg/PlatformBuild.py
 
-      - name: stuart_build (DEBUG / GCC5)
+      - name: stuart_build (DEBUG / GCC)
         run: |
           export GCC_AARCH64_PREFIX=/usr/bin/aarch64-linux-gnu-
           stuart_build -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC
