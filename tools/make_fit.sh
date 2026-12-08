@@ -22,8 +22,11 @@ if [ -z "$MKIMAGE" ]; then
     MKIMAGE=$(find /root/gift -path '*/misc/tools/*/mkimage' -type f -perm -u+x 2>/dev/null | head -1 || true)
 fi
 [ -n "$MKIMAGE" ] || { echo "找不到 mkimage"; exit 1; }
+mkdir -p "$OUT"
 
-( cd "$WORK" && "$MKIMAGE" -f edk2_bl33.its -E "$OUT/edk2.fit" )
+# 注意：不带 -E（外置数据）。某些 mkimage 版本 -E 需要额外参数，
+# 且 boot_fit 对内嵌数据完全兼容。
+( cd "$WORK" && "$MKIMAGE" -f edk2_bl33.its "$OUT/edk2.fit" )
 
 SIZE=$(stat -c %s "$OUT/edk2.fit")
 echo "生成: $OUT/edk2.fit ($SIZE 字节)"
