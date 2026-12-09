@@ -8,9 +8,9 @@ on:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         target: [DEBUG, RELEASE]
-        fail-fast: false
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
