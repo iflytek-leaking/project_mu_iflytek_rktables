@@ -2,9 +2,11 @@
 
 RK3588（首个目标：讯飞 SU30 Pro 平板）UEFI 固件，**基于 Project Mu**，从 edk2-rk3588 变基而来。
 
-> 状态：**静态骨架（M0）**。尚未编译、未上真机。未验证之处均标 TODO。
+> 状态：**M1 已达成（2026-12-08）**——DEBUG/RELEASE 双变体编译通过（本地 aarch64 原生 + GitHub Actions x86_64 matrix），FIT 与 BootShim 包自动产出。**未上真机**（M2 待设备操作）。
+> 调试：无串口 TTL——**USB Type-C 即日志口**（DWC3 gadget → /dev/ttyACM0，全量 DEBUG 直播，见 [docs/DEBUG_MAP.md](docs/DEBUG_MAP.md)）。
 >
 > 👉 **想先看"为什么这样做"，读 [docs/REPORT.md](docs/REPORT.md)** —— 技术报告，含失败分类学。
+> **真机调试看 [docs/DEBUG_MAP.md](docs/DEBUG_MAP.md)** —— 全量失败点地图（六阶段 + 109 模块 GUID 反查）。
 > 本 README 是使用说明，不是设计说明。
 
 ## 为什么变基到 MU
@@ -82,7 +84,7 @@ git remote add origin <你的仓库地址>
 git push -u origin main --tags
 <BR><BR><BR>
 
-## 校验（四个，都不需要编译）
+## 校验（七个，都不需要编译）
 
 ```bash
 ./tools/run_checks.sh               # 一次跑完下面三个
@@ -115,3 +117,24 @@ git push -u origin main --tags
 mkdir -p /tmp/t/Platforms/X && echo '[Defines]' > /tmp/t/Platforms/X/X.dsc
 python3 tools/check_board_pcds.py --root /tmp/t   # 期望 FAIL
 ```
+
+## 参考来源与许可声明
+
+本仓库是**移植集成**工作——各组件来自下列上游，许可证随上游：
+
+| 来源 | 本仓库中的部分 | 许可 |
+|---|---|---|
+| [Project Mu](https://github.com/microsoft/mu_basecore)（mu_basecore，release/202608） | 构建底座：MdePkg/MdeModulePkg/SecurityPkg/EmbeddedPkg… | BSD-2-Clause-Patent |
+| [Project Mu](https://github.com/microsoft/mu_plus)（mu_plus，release/202608） | AdvLoggerPkg（全量日志）、MsCorePkg（库实现） | BSD-2-Clause-Patent |
+| [edk2-rockchip](https://github.com/edk2-porting/edk2-rockchip)（Rockchip/Mario Bălănică） | Silicon/Rockchip SoC 层移植源（含我方 20+ 修复） | BSD-2-Clause-Patent |
+| [Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium)（Project-Silicium） | tools/bootshim BootShim 源；库映射矩阵参照 | BSD-2-Clause-Patent |
+| [mu_tiano_platforms](https://github.com/microsoft/mu_tiano_platforms)（Microsoft） | AdvLogger 集成模式参照；CI 结构参照 | BSD-2-Clause-Patent |
+| Rockchip vendor kernel（rk3588s 内核树） | 寄存器序列参照（DWC3/VOP2/DSI）；Resources 板级 DTB **由 GPL-2.0 DTS 编译** | GPL-2.0（DTS 部分） |
+| 讯飞 SU30 Pro 出厂固件 | 硬件参数对照基准（DTS/驱动行为），未复制代码 | — |
+
+**声明**：
+
+1. 本仓库自有代码（Platforms 板级驱动、tools、docs）以 BSD-2-Clause-Patent 提供（见 LICENSE）。
+2. Silicon/Rockchip 保留上游 edk2-rockchip 的原始许可头。
+3. Resources 下的 DTB 编译自 GPL-2.0 设备树源文件——**如以二进制形式分发固件**，按 GPL-2.0 第 3 条需同时提供对应 DTS 源（tools/build_dtb.sh + 内核树即源）。
+4. BootShim 移植自 Mu-Silicium（BSD-2-Clause-Patent），保留原版权声明于文件头。

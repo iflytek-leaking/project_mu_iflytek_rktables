@@ -1,0 +1,35 @@
+#/** @file
+#
+#  T20Pro PWM 背光驱动（PWM12 = Controller3/Ch0）
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+#**/
+
+[Defines]
+  INF_VERSION                    = 0x00010019
+  BASE_NAME                      = PwmBacklightDxe
+  FILE_GUID                      = a3c92d51-8e47-4b6a-9d10-5f2b8c4e7a19
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = PwmBacklightDxeInitialize
+
+[Sources.common]
+  PwmBacklightDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/Rockchip/RockchipPkg.dec
+  Silicon/Rockchip/RK3588/RK3588.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  DebugLib
+  IoLib
+  TimerLib
+  GpioLib
+  PWMLib
+  UefiBootServicesTableLib
+
+[Depex]
+  gRockchipPlatformConfigAppliedProtocolGuid

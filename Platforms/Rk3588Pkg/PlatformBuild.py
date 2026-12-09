@@ -117,13 +117,24 @@ class PlatformBuilder(UefiBuilder, BuildSettingsManager):
         self.env.SetValue("TARGET_ARCH", env["TARGET_ARCH"], "Rk3588Pkg")
         self.env.SetValue("PLATFORM_NAME", env["PLATFORM_NAME"], "Rk3588Pkg")
         #
+        # 多设备支持：RK_DEVICE 构建变量选择设备 DSC（Device/<名>/ 为其包目录）。
+        #   Rk3588Pkg（默认）= SU30 Pro（iflytek-su30pro）
+        #   T20Pro           = BestService CTG3.0（RK3588 非 S）
+        # 用法：stuart_build ... RK_DEVICE=T20Pro
+        #
+        device = shell_environment.GetBuildVars().GetValue("RK_DEVICE", "Rk3588Pkg")
+        self.env.SetValue("RK_DEVICE", device, "Rk3588Pkg")
+        #
         # 必须显式设置：否则 BaseTools 的 Conf/target.template 默认值
         # （ACTIVE_PLATFORM = EmulatorPkg/EmulatorPkg.dsc）会经
         # Build/Conf/target.txt 灌进来，指向一个不存在的包导致构建失败。
         # （首次 CI 构建的真实失败原因，见 run 47855728876）
+        # ACTIVE_PLATFORM 按 RK_DEVICE 切换设备 DSC。
         #
         self.env.SetValue(
-            "ACTIVE_PLATFORM", "Rk3588Pkg/Rk3588Pkg.dsc", "Platform Hardcoded"
+            "ACTIVE_PLATFORM",
+            "Rk3588Pkg/" + device + ".dsc",
+            "Platform Hardcoded",
         )
         return 0
 
