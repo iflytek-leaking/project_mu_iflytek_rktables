@@ -24,6 +24,7 @@
 [Packages]
   MdePkg/MdePkg.dec
   EmbeddedPkg/EmbeddedPkg.dec
+  AdvLoggerPkg/AdvLoggerPkg.dec
   Silicon/Rockchip/RockchipPkg.dec
 
 [LibraryClasses]

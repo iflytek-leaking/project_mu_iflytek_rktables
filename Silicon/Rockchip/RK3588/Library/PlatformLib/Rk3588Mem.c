@@ -92,8 +92,17 @@ ArmPlatformGetVirtualMemoryMap (
   VirtualMemoryInfo[Index].Type          = RK3588_MEM_RUNTIME_REGION;
   VirtualMemoryInfo[Index++].Name        = L"Variable Store";
 
+  // AdvLogger 缓冲（4MB，PcdAdvancedLoggerBase/Pages）
+  // RESERVED：DXE 分配器不得占用，SEC 阶段即在此记录 DEBUG 输出
+  VirtualMemoryTable[Index].PhysicalBase = 0x00A00000;
+  VirtualMemoryTable[Index].VirtualBase  = VirtualMemoryTable[Index].PhysicalBase;
+  VirtualMemoryTable[Index].Length       = 0x00400000;
+  VirtualMemoryTable[Index].Attributes   = ARM_MEMORY_REGION_ATTRIBUTE_WRITE_BACK;
+  VirtualMemoryInfo[Index].Type          = RK3588_MEM_RESERVED_REGION;
+  VirtualMemoryInfo[Index++].Name        = L"AdvLogger Buffer";
+
   // Base System RAM (< OP-TEE)
-  VirtualMemoryTable[Index].PhysicalBase = VariablesBase + VariablesSize;
+  VirtualMemoryTable[Index].PhysicalBase = VariablesBase + VariablesSize + 0x00400000;
   VirtualMemoryTable[Index].VirtualBase  = VirtualMemoryTable[Index].PhysicalBase;
   VirtualMemoryTable[Index].Length       = MIN (mSystemMemorySize, 0x08400000 - VirtualMemoryTable[Index].PhysicalBase);
   VirtualMemoryTable[Index].Attributes   = ARM_MEMORY_REGION_ATTRIBUTE_WRITE_BACK;

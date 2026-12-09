@@ -211,6 +211,19 @@
   gRockchipTokenSpaceGuid.PcdSerialPortSendDelay|500000
   gRockchipTokenSpaceGuid.PcdUartClkInHz|24000000
 
+  #
+  # Advanced Logger（mu_plus AdvLoggerPkg）：DEBUG() 全量捕获进内存缓冲，
+  # 并按 HdwPort 级别同步写串口（Dw8250）。缓冲固定 0xA00000（NV 后 4MB），
+  # 内存表已预留（Rk3588Mem.c AdvLogger Buffer）。
+  # 对照 mu_tiano_platforms QemuArmVirtPkg.dsc:798-802。
+  #
+  DEFINE RK_ADV_LOGGER_ENABLE = TRUE
+  gAdvLoggerPkgTokenSpaceGuid.PcdAdvancedLoggerBase|0x00A00000
+  gAdvLoggerPkgTokenSpaceGuid.PcdAdvancedLoggerPages|1024
+  gAdvLoggerPkgTokenSpaceGuid.PcdAdvancedLoggerHdwPortDebugPrintErrorLevel|0x80000047
+  #（AutoWrap 为 FeatureFlag PCD，此 BaseTools 版本不支持 [PcdsFeaturePcd] 段，
+  #  保持默认 FALSE——4MB 缓冲对单次启动足够）
+
   # SPI - SPI2 for test
   gRockchipTokenSpaceGuid.SpiRK806BaseAddr|0xFEB20000
 
