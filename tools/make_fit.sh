@@ -22,7 +22,10 @@ if [ -z "$MKIMAGE" ]; then
     MKIMAGE=$(find /root/gift -path '*/misc/tools/*/mkimage' -type f -perm -u+x 2>/dev/null | head -1 || true)
 fi
 [ -n "$MKIMAGE" ] || { echo "找不到 mkimage"; exit 1; }
+# OUT 必须解析成绝对路径：mkimage 在 $WORK 子 shell 里运行，
+# 相对路径会在 mktemp 目录下解析（CI 首跑真实失败原因，run 48335786091）
 mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
 
 # 注意：不带 -E（外置数据）。某些 mkimage 版本 -E 需要额外参数，
 # 且 boot_fit 对内嵌数据完全兼容。
