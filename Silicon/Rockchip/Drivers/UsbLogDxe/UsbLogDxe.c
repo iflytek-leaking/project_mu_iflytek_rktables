@@ -31,6 +31,7 @@
 #include <Library/PrintLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiDriverEntryPoint.h>
+#include <Guid/EventGroup.h>
 
 //
 // Configuration attributes: bit 7 reserved (1), bit 6 self-powered.
@@ -356,6 +357,36 @@ UsbLogTick (
 }
 
 //
+// 启动进度事件（DXE 调度 / EndOfDxe / ReadyToBoot）。
+// 让 ttyACM0 输出真实的启动阶段时间线——M2 定位刚需。
+//
+STATIC UINTN  mProgressSeq = 0;
+
+STATIC
+VOID
+EFIAPI
+UsbLogProgressEvent (
+  IN EFI_EVENT  Event,
+  IN VOID       *Context
+  )
+{
+  CHAR8  Line[64];
+  UINTN  Length;
+
+  mProgressSeq++;
+
+  Length = AsciiSPrint (
+             Line,
+             sizeof (Line),
+             "USBL: %a #%u\r\n",
+             (CONST CHAR8 *)Context,
+             (UINT32)mProgressSeq
+             );
+
+  mUsbLogProtocol.Write (&mUsbLogProtocol, Line, Length);
+}
+
+//
 // ------------------------------------------------------------------
 // Driver entry
 // ------------------------------------------------------------------
@@ -434,6 +465,43 @@ UsbLogDxeInitialize (
                   );
   if (EFI_ERROR (Status)) {
     return Status;
+  }
+
+  //
+  // 启动进度事件：DXE 调度 / EndOfDxe / ReadyToBoot。
+  // ttyACM0 上会依次打出 "USBL: <阶段> #n"——M2 判定"固件走到哪了"的时间线。
+  //
+  {
+    struct {
+      EFI_GUID    *Group;
+      CONST CHAR8  *Label;
+    } ProgressGroups[] = {
+      { &gEfiEventDxeDispatchGuid,   "DXE dispatch" },
+      { &gEfiEndOfDxeEventGroupGuid, "EndOfDxe"     },
+      { &gEfiEventReadyToBootGuid,   "ReadyToBoot"  },
+    };
+    UINTN  Pg;
+
+    for (Pg = 0; Pg < sizeof (ProgressGroups) / sizeof (ProgressGroups[0]); Pg++) {
+      EFI_EVENT  ProgressEvent;
+
+      Status = gBS->CreateEventEx (
+                      EVT_NOTIFY_SIGNAL,
+                      TPL_CALLBACK,
+                      UsbLogProgressEvent,
+                      (VOID *)ProgressGroups[Pg].Label,
+                      ProgressGroups[Pg].Group,
+                      &ProgressEvent
+                      );
+      if (EFI_ERROR (Status)) {
+        DEBUG ((
+          DEBUG_ERROR,
+          "UsbLogDxe: progress event %u failed: %r\n",
+          Pg,
+          Status
+          ));
+      }
+    }
   }
 
   Status = gBS->InstallProtocolInterface (

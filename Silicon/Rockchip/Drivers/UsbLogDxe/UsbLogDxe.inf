@@ -39,5 +39,10 @@
   gUsbDeviceProtocolGuid            ## CONSUMES
   gRockchipUsbLogProtocolGuid       ## PRODUCES
 
+[Guids]
+  gEfiEventDxeDispatchGuid          ## CONSUMES  ## EVENT
+  gEfiEndOfDxeEventGroupGuid        ## CONSUMES  ## EVENT
+  gEfiEventReadyToBootGuid          ## CONSUMES  ## EVENT
+
 [Depex]
   gUsbDeviceProtocolGuid
