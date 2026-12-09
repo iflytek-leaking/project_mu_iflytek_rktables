@@ -120,6 +120,11 @@
 !endif
 
   #
+  # Advanced Logger 开关（在 include Rockchip.dsc.inc 之前定义，否则宏不可见）
+  #
+  DEFINE RK_ADV_LOGGER_ENABLE = TRUE
+
+  #
   # Base platform description
   #
 !include Silicon/Rockchip/Rockchip.dsc.inc
@@ -217,7 +222,6 @@
   # 内存表已预留（Rk3588Mem.c AdvLogger Buffer）。
   # 对照 mu_tiano_platforms QemuArmVirtPkg.dsc:798-802。
   #
-  DEFINE RK_ADV_LOGGER_ENABLE = TRUE
   gAdvLoggerPkgTokenSpaceGuid.PcdAdvancedLoggerBase|0x00A00000
   gAdvLoggerPkgTokenSpaceGuid.PcdAdvancedLoggerPages|1024
   gAdvLoggerPkgTokenSpaceGuid.PcdAdvancedLoggerHdwPortDebugPrintErrorLevel|0x80000047

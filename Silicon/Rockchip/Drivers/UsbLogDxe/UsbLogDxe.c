@@ -30,7 +30,12 @@
 #include <Library/MemoryAllocationLib.h>
 #include <Library/PrintLib.h>
 #include <Library/UefiBootServicesTableLib.h>
+#include <PiDxe.h>
+#include <AdvancedLoggerInternal.h>
+#include <Protocol/AdvancedLogger.h>
+#include <AdvancedLoggerInternalProtocol.h>
 #include <Library/UefiDriverEntryPoint.h>
+#include <Library/AdvancedLoggerAccessLib.h>
 #include <Guid/EventGroup.h>
 
 //
@@ -202,6 +207,8 @@ STATIC BOOLEAN  mSending;
 STATIC UINT32   mTick;
 STATIC UINT64   mLineCounter;
 STATIC EFI_EVENT mPumpEvent;
+// AdvLogger 格式化行游标（Message=NULL 起，逐行推进）
+STATIC ADVANCED_LOGGER_ACCESS_MESSAGE_LINE_ENTRY  mAdvLineEntry;
 
 //
 // RX callback: the log link does not consume host data. Freeing the
@@ -351,6 +358,26 @@ UsbLogTick (
                mLineCounter
                );
     mUsbLogProtocol.Write (&mUsbLogProtocol, Line, Length);
+  }
+
+  //
+  // AdvLogger 排空：DEBUG() 全量流（内存缓冲，BaseDebugLibAdvancedLogger 写入）
+  // 逐行经 CDC-ACM 发往 PC。游标指向物理缓冲内，跨 tick 保持。
+  //
+  {
+    EFI_STATUS  DrainStatus;
+
+    do {
+      DrainStatus = AdvancedLoggerAccessLibGetNextFormattedLine (&mAdvLineEntry);
+
+      if (EFI_ERROR (DrainStatus) ||
+          (mAdvLineEntry.Message == NULL) || (mAdvLineEntry.MessageLen == 0)) {
+        break;
+      }
+
+      mUsbLogProtocol.Write (&mUsbLogProtocol, mAdvLineEntry.Message, mAdvLineEntry.MessageLen);
+      mUsbLogProtocol.Write (&mUsbLogProtocol, "\r\n", 2);
+    } while (TRUE);
   }
 
   UsbLogPump ();

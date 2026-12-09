@@ -32,6 +32,7 @@
   BaseMemoryLib
   DebugLib
   MemoryAllocationLib
+  AdvancedLoggerAccessLib
   PrintLib
   UefiBootServicesTableLib
   UefiDriverEntryPoint
