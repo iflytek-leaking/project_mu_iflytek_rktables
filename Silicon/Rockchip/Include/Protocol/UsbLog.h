@@ -34,12 +34,19 @@
   @retval EFI_SUCCESS            Data buffered.
   @retval EFI_INVALID_PARAMETER  Buffer was NULL.
 **/
+//
+// 先前置声明：直接在参数表里写 struct _ROCKCHIP_... 会产生一个
+// "原型作用域"的独立类型，与后面定义的结构体不同，赋值时会报
+// incompatible pointer type。
+//
+typedef struct _ROCKCHIP_USB_LOG_PROTOCOL  ROCKCHIP_USB_LOG_PROTOCOL;
+
 typedef
 EFI_STATUS
 (EFIAPI *ROCKCHIP_USB_LOG_WRITE) (
-  IN struct _ROCKCHIP_USB_LOG_PROTOCOL  *This,
-  IN CONST VOID                         *Buffer,
-  IN UINTN                              Size
+  IN ROCKCHIP_USB_LOG_PROTOCOL  *This,
+  IN CONST VOID                 *Buffer,
+  IN UINTN                      Size
   );
 
 typedef struct _ROCKCHIP_USB_LOG_PROTOCOL {

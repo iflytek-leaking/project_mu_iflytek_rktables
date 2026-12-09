@@ -10,6 +10,13 @@
   gRockchipTokenSpaceGuid.PcdDeviceTreeName|"rk3588s-su30pro"
 
   #
+  # USB gadget（RK_USB_GADGET_ENABLE，dec 默认 TRUE）：
+  #   usbdrd3_0 @ 0xFC000000 交给 Dwc3GadgetDxe 跑 CDC-ACM 日志串口（/dev/ttyACM0），
+  #   UsbHcdInitDxe 按同一 PCD 跳过该口的 XHCI host 注册。置 FALSE 可整体回退 host。
+  #
+  gRockchipTokenSpaceGuid.PcdDwc3GadgetBaseAddress|0x00000000FC000000
+
+  #
   #
   # USB3/DP Combo PHY 0 —— DTS 里 usbdp_phy0 / _u3 / _dp 全部 okay（v11.dtsi:1871-1900）。
   # UsbDpPhyDxe 若本 PCD 为 FALSE 会整段跳过 → Type-C 掉到 USB2、DP altmode 全哑。

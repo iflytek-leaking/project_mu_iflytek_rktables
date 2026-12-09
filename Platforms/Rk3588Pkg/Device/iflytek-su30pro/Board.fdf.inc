@@ -19,6 +19,10 @@
   # DSI 面板（NT36532E）→ ROCKCHIP_DSI_PANEL_PROTOCOL
   INF $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/Drivers/Su30ProPanel/Su30ProPanelDxe.inf
 
+  # USB gadget：DWC3(usbdrd3_0) CDC-ACM 虚拟串口 + UEFI 日志流（/dev/ttyACM0）
+  INF Silicon/Rockchip/Drivers/Dwc3GadgetDxe/Dwc3GadgetDxe.inf
+  INF Silicon/Rockchip/Drivers/UsbLogDxe/UsbLogDxe.inf
+
   # TODO(M2): DeviceTree/Vendor.inf —— D5 已定纯 ACPI，暂不引入
   # TODO(M3): 板级 LogoDxe
 

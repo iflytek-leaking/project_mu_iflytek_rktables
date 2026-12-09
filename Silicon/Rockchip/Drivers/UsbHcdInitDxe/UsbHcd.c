@@ -366,6 +366,22 @@ UsbEndOfDxeCallback (
                          XhciControllerAddrArrayPtr[Index + 3] << 24;
 
     //
+    // RK_USB_GADGET_ENABLE（PcdUsbGadgetEnable，默认 TRUE）：
+    // 该 DRD 口被 Dwc3GadgetDxe 占用作 CDC-ACM 日志串口（设备模式），
+    // 此处跳过其 XHCI host 注册，避免两个驱动同时操作同一控制器。
+    //
+    if (PcdGetBool (PcdUsbGadgetEnable) &&
+        (XhciControllerAddr == (UINT32)PcdGet64 (PcdDwc3GadgetBaseAddress)))
+    {
+      DEBUG ((
+        DEBUG_INFO,
+        "UsbHcdDxe: skip XHCI 0x%x (usbdrd port used by CDC-ACM gadget)\n",
+        XhciControllerAddr
+        ));
+      continue;
+    }
+
+    //
     // MU_CHANGE：RegisterNonDiscoverableMmioDevice 新增首个 UniqueId 参数。
     //
     Status = RegisterNonDiscoverableMmioDevice (

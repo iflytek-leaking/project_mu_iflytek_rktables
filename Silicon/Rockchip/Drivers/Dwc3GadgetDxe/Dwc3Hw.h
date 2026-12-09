@@ -15,6 +15,14 @@
 #define DWC3_HW_H_
 
 //
+// MdePkg 只有 BIT0..BIT63 常量，没有 BIT(n) 函数宏；
+// 本文件用到的 BIT(n)（如 DALEPENA.EP）在这里补上。
+//
+#ifndef BIT
+#define BIT(n)  (1U << (n))
+#endif
+
+//
 // Global registers (core)
 //
 #define DWC3_GCTL          0xC110
@@ -134,6 +142,8 @@
 #define DWC3_DEPCMD_SETTRANSFRESOURCE (0x02 << 0)
 #define DWC3_DEPCMD_STARTTRANSFER  (0x06 << 0)
 #define DWC3_DEPCMD_ENDTRANSFER    (0x08 << 0)
+#define DWC3_DEPCMD_SETSTALL       (0x04 << 0)
+#define DWC3_DEPCMD_CLEARSTALL     (0x05 << 0)
 #define DWC3_DEPCMD_DEPSTARTCFG    (0x09 << 0)
 
 #define DWC3_DEPCFG_EP_TYPE(n)        (((n) & 0x3) << 1)

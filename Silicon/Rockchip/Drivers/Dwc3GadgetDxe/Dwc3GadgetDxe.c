@@ -47,6 +47,13 @@
 #define USB_REQ_CDC_SET_CONTROL_LINE_STATE 0x22
 
 //
+// bmRequestType 的 Type 域掩码。MdePkg 只给了 STANDARD=0 / CLASS=0x20 的值，
+// STANDARD 是 0 不能直接当掩码用（x & 0 == 0 恒真），否则 class 请求
+// （GET_LINE_CODING 等）会被误判成 standard 而错误 stall。
+//
+#define USB_REQ_TYPE_TYPE_MASK  0x60
+
+//
 // DWC3 core revision check (Dwc3CoreInit)
 //
 #define DWC3_GSNPSID_MASK  0xFFFF0000U
@@ -212,6 +219,12 @@ Dwc3StartTransfer (
 
   TrbAddr = (EFI_PHYSICAL_ADDRESS)(UINTN)Trb;
 
+  //
+  // TRB 由 CPU 写、DMA 读：启动传输前必须 WriteBack+Invalidate，
+  // 否则控制器可能读到 HWO=0 的旧值，传输永远不启动。
+  //
+  WriteBackInvalidateDataCacheRange ((VOID *)Trb, sizeof (DWC3_TRB));
+
   Status = Dwc3SendEpCmd (
              PhysEp,
              DWC3_DEPCMD_STARTTRANSFER,
@@ -254,6 +267,8 @@ Dwc3Ep0QueueSetup (
   )
 {
   EFI_PHYSICAL_ADDRESS  SetupAddr;
+  EFI_STATUS            Status;
+  UINT8                 Retry;
 
   mDev.Ep0State        = Ep0SetupPhase;
   mDev.Ep0NextEvent    = Ep0NextNone;
@@ -271,7 +286,20 @@ Dwc3Ep0QueueSetup (
     sizeof (USB_DEVICE_REQUEST)
     );
 
-  return Dwc3StartTransfer (DWC3_PHY_EP0_OUT, &mDev.Ep0Trb[0]);
+  //
+  // 控制器若仍持有未取走的 SETUP（TRBSTS_SETUP_PENDING），STARTTRANSFER
+  // 会失败；有限重试，仍失败则等待下一次 reset / conndone 事件恢复。
+  //
+  for (Retry = 0; Retry < 3; Retry++) {
+    Status = Dwc3StartTransfer (DWC3_PHY_EP0_OUT, &mDev.Ep0Trb[0]);
+    if (!EFI_ERROR (Status)) {
+      return EFI_SUCCESS;
+    }
+
+    MicroSecondDelay (100);
+  }
+
+  return Status;
 }
 
 //
@@ -316,6 +344,11 @@ Dwc3Ep0StallAndRestart (
   VOID
   )
 {
+  //
+  // 内核 dwc3_ep0_stall_and_restart：IN / OUT 两个物理端点都要 stall，
+  // 然后重新挂 SETUP TRB。
+  //
+  Dwc3SendEpCmd (DWC3_PHY_EP0_IN, DWC3_DEPCMD_SETSTALL, 0, 0, 0);
   Dwc3SendEpCmd (DWC3_PHY_EP0_OUT, DWC3_DEPCMD_SETSTALL, 0, 0, 0);
   Dwc3Ep0QueueSetup ();
 }
@@ -414,7 +447,15 @@ Dwc3BuildStringDescriptor (
   UINTN                      Count;
   UINTN                      Idx;
 
-  if (Index == 0 || Index > DWC3_USB_STRING_COUNT) {
+  if (Index == 0) {
+    //
+    // 字符串索引 0 = LANGID 描述符（主机枚举时通常会请求）。
+    //
+    CopyMem (Buffer, mLangIdDescriptor, sizeof (mLangIdDescriptor));
+    return MIN (sizeof (mLangIdDescriptor), BufferSize);
+  }
+
+  if (Index > DWC3_USB_STRING_COUNT) {
     return 0;
   }
 
@@ -459,7 +500,7 @@ Dwc3Ep0HandleSetup (
   mDev.Ep0ThreeStage = (Ctrl->Length != 0);
   mDev.Ep0ExpectIn   = ((Ctrl->RequestType & BIT7) != 0);
 
-  if ((Ctrl->RequestType & USB_REQ_TYPE_STANDARD) == USB_REQ_TYPE_STANDARD) {
+  if ((Ctrl->RequestType & USB_REQ_TYPE_TYPE_MASK) == USB_REQ_TYPE_STANDARD) {
     switch (Ctrl->Request) {
     case USB_REQ_GET_DESCRIPTOR:
       switch (Ctrl->Value >> 8) {
@@ -562,7 +603,7 @@ Dwc3Ep0HandleSetup (
         ));
       return EFI_INVALID_PARAMETER;
     }
-  } else if ((Ctrl->RequestType & USB_REQ_TYPE_CLASS) == USB_REQ_TYPE_CLASS) {
+  } else if ((Ctrl->RequestType & USB_REQ_TYPE_TYPE_MASK) == USB_REQ_TYPE_CLASS) {
     switch (Ctrl->Request) {
     case USB_REQ_CDC_GET_LINE_CODING:
       Data       = mDev.LineCoding;
@@ -779,6 +820,7 @@ Dwc3HandleEpEvent (
         VOID    *Copy;
 
         InvalidateDataCacheRange (mDev.BulkOutBuffer, SIZE_2KB);
+        InvalidateDataCacheRange (&mDev.Ep0Trb[1], sizeof (DWC3_TRB));
         Received = SIZE_2KB - DWC3_TRB_SIZE_LENGTH (mDev.Ep0Trb[1].Size);
 
         Copy = AllocatePool (Received);
@@ -919,6 +961,14 @@ Dwc3PollHandler (
   IN VOID       *Context
   )
 {
+  //
+  // Start() 之前事件缓冲还没配置，控制器寄存器也可能被时钟门控，
+  // 这时读 GEvntCount 没有意义，直接跳过。
+  //
+  if (!mDev.Started) {
+    return;
+  }
+
   Dwc3ProcessEvents ();
 }
 
@@ -935,6 +985,10 @@ Dwc3ExitBootHandler (
 {
   if (mDev.PollEvent != NULL) {
     gBS->SetTimer (mDev.PollEvent, TimerCancel, 0);
+  }
+
+  if (!mDev.Started) {
+    return;
   }
 
   Dwc3Write (DWC3_DEVTEN, 0);
@@ -986,7 +1040,7 @@ Dwc3DebugCruGates (
     "ACLK_USB3OTG0", "SUSPEND_CLK_USB3OTG0", "REF_CLK_USB3OTG0"
   };
 
-  CruBase = PcdGet64 (gRockchipTokenSpaceGuid.CruBaseAddr);
+  CruBase = PcdGet64 (CruBaseAddr);
   if (CruBase == 0) {
     return;
   }
@@ -1126,6 +1180,11 @@ Dwc3CoreInitDevice (
   //
   Reg  = Dwc3Read (DWC3_DCFG);
   Reg &= ~DWC3_DCFG_DEVADDR_MASK;
+  //
+  // 强制 High-Speed（DEVSPD=0）：bulk 描述符声明 512 字节包，SuperSpeed
+  // 规范要求 bulk mps=1024，锁在 HS 与描述符一致，枚举最稳。
+  //
+  Reg &= ~DWC3_DCFG_SPEED_MASK;
   Reg |= DWC3_DCFG_IGNSTRMPP;
   Dwc3Write (DWC3_DCFG, Reg);
 
@@ -1348,8 +1407,20 @@ Dwc3GadgetDxeInitialize (
   EFI_STATUS  Status;
   EFI_HANDLE  Handle;
 
+  if (!PcdGetBool (PcdUsbGadgetEnable)) {
+    DEBUG ((
+      DEBUG_INFO,
+      "Dwc3Gadget: disabled (PcdUsbGadgetEnable=FALSE), port stays host mode\n"
+      ));
+    return EFI_ABORTED;
+  }
+
   ZeroMem (&mDev, sizeof (mDev));
-  mDev.Base = (UINTN)PcdGet32 (gRockchipTokenSpaceGuid.PcdDwc3GadgetBaseAddress);
+  mDev.Base = (UINTN)PcdGet64 (PcdDwc3GadgetBaseAddress);
+  if (mDev.Base == 0) {
+    DEBUG ((DEBUG_ERROR, "Dwc3Gadget: PcdDwc3GadgetBaseAddress is not set\n"));
+    return EFI_ABORTED;
+  }
 
   //
   // 115200 8N1 line coding for GET_LINE_CODING.

@@ -34,5 +34,17 @@
   #
   $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/Drivers/Su30ProPanel/Su30ProPanelDxe.inf
 
+  #
+  # USB gadget（RK_USB_GADGET_ENABLE，dec 默认 TRUE）：
+  #   - Dwc3GadgetDxe：DWC3(usbdrd3_0 @ 0xFC000000) 设备模式，实现
+  #     EFI_USB_DEVICE_PROTOCOL（EP0 控制传输状态机 + bulk-EP TRB）。
+  #     若 PcdUsbGadgetEnable=FALSE 则入口直接 EFI_ABORTED 退出，
+  #     该口由 UsbHcdInitDxe 继续注册成 XHCI host。
+  #   - UsbLogDxe：消费上面的协议，产出 ROCKCHIP_USB_LOG_PROTOCOL，
+  #     每秒一行 "UEFI USB log N" 心跳 + 环形缓冲日志泵（未枚举时不阻塞）。
+  #
+  Silicon/Rockchip/Drivers/Dwc3GadgetDxe/Dwc3GadgetDxe.inf
+  Silicon/Rockchip/Drivers/UsbLogDxe/UsbLogDxe.inf
+
   # TODO(M2): $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/DeviceTree/Vendor.inf
 

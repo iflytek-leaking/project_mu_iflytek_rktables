@@ -42,6 +42,8 @@
   gRockchipTokenSpaceGuid.PcdEhciSize
   gRockchipTokenSpaceGuid.PcdDwc3BaseAddresses
   gRockchipTokenSpaceGuid.PcdDwc3Size
+  gRockchipTokenSpaceGuid.PcdUsbGadgetEnable
+  gRockchipTokenSpaceGuid.PcdDwc3GadgetBaseAddress
 
 [Protocols]
   gOhciDeviceProtocolGuid           ## PRODUCES

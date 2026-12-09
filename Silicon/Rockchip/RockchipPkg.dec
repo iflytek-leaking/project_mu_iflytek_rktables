@@ -38,6 +38,8 @@
   gNetworkStackIpv6EnabledProtocolGuid = { 0xe5673e63, 0xfea0, 0x4fb0, { 0x95, 0xa3, 0xbe, 0xcb, 0x95, 0x63, 0xab, 0xcd } }
   gNetworkStackPxeBootEnabledProtocolGuid = { 0x8887e946, 0x3576, 0x4cd5, { 0xa1, 0xdc, 0x41, 0xcb, 0x8f, 0x14, 0x0a, 0xc3 } }
   gNetworkStackHttpBootEnabledProtocolGuid = { 0x23a52215, 0xaff5, 0x4eaa, { 0xb6, 0x52, 0x31, 0xc5, 0xb7, 0x95, 0x4c, 0x15 } }
+  # USB CDC-ACM 日志流协议（UsbLogDxe 产出，定义见 Include/Protocol/UsbLog.h）
+  gRockchipUsbLogProtocolGuid = { 0x5b8f2a1c, 0x9d3e, 0x4c47, { 0xa1, 0x6b, 0x2f, 0x08, 0xd3, 0x9e, 0x74, 0x55 } }
 
 [Guids]
   gRockchipTokenSpaceGuid = { 0xc620b83a, 0x3175, 0x11ec, { 0x95, 0xb4, 0xf4, 0x2a, 0x7d, 0xcb, 0x92, 0x5d } }
@@ -90,6 +92,14 @@
   gRockchipTokenSpaceGuid.PcdOhciSize|0|UINT32|0x50000063
 
   gRockchipTokenSpaceGuid.PcdDwc3BaseAddresses|{ 0x0 }|VOID*|0x50000069
+  #
+  # USB gadget（RK_USB_GADGET_ENABLE 门控）：
+  #   PcdUsbGadgetEnable=TRUE（默认）时，Dwc3GadgetDxe 在 usbdrd3_0 上跑设备模式
+  #   （CDC-ACM 日志串口），UsbHcdInitDxe 跳过该口的 XHCI host 注册；
+  #   FALSE 时回归 host-only 行为。PcdDwc3GadgetBaseAddress 由板级设置。
+  #
+  gRockchipTokenSpaceGuid.PcdUsbGadgetEnable|TRUE|BOOLEAN|0x50000072
+  gRockchipTokenSpaceGuid.PcdDwc3GadgetBaseAddress|0|UINT64|0x50000073
   gRockchipTokenSpaceGuid.PcdDwc3Size|0|UINT32|0x50000071
 
   gRockchipTokenSpaceGuid.FspiBaseAddr|0|UINT64|0x21200003

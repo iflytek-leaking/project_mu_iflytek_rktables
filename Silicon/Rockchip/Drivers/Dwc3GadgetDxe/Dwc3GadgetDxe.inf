@@ -45,7 +45,8 @@
 [Guids]
   gEfiEventExitBootServicesGuid     ## ALWAYS_CONSUMED (exit boot cleanup)
 
-[Pcd]
+[FixedPcd]
+  gRockchipTokenSpaceGuid.PcdUsbGadgetEnable
   gRockchipTokenSpaceGuid.PcdDwc3GadgetBaseAddress
   gRockchipTokenSpaceGuid.CruBaseAddr
 
