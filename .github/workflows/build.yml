@@ -1,4 +1,4 @@
-name: Build (M1 - stuart / GCC)
+name: Build (stuart / GCC / matrix)
 
 on:
   push:
@@ -7,27 +7,25 @@ on:
 
 jobs:
   build:
+    strategy:
+      matrix:
+        target: [DEBUG, RELEASE]
+        fail-fast: false
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
-      - name: Clone mu_basecore (release/202608)
+      - name: Clone mu_basecore + mu_plus (release/202608)
         run: |
           git clone --depth 1 --shallow-submodules --recurse-submodules \
             --branch release/202608 \
             https://github.com/microsoft/mu_basecore.git MU_BASECORE
+          git clone --depth 1 --branch release/202608 \
+            https://github.com/microsoft/mu_plus.git MU_PLUS
           git -C MU_BASECORE log --oneline -1
-          git clone --depth 1 --branch release/202608 https://github.com/microsoft/mu_plus.git MU_PLUS
-          #
-          # 这两个 ext_dep（yaml 格式）从 MU 的 feed 拉，匿名经常 401/404。
-          # 本构建都不需要：nasm 只服务 IA32/X64（我们纯 AARCH64），
-          # iasl 用 apt 的 acpica-tools（在 PATH）。
-          # 注意保留 basetoolsbin_ext_dep.yaml（BaseTools 预编译二进制，需要）。
-          #
           rm -f MU_BASECORE/BaseTools/Bin/iasl_ext_dep.yaml \
                 MU_BASECORE/BaseTools/Bin/nasm_ext_dep.yaml
-          echo "ext_dep 残留："; ls MU_BASECORE/BaseTools/Bin/
 
       - name: Install toolchain
         run: |
@@ -37,18 +35,12 @@ jobs:
             gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
             mono-runtime ca-certificates-mono
           aarch64-linux-gnu-gcc --version | head -1
-          mono --version | head -1
-          iasl -v 2>&1 | head -1 || true
 
-      - name: Install stuart (venv, 24.04 is PEP668-managed)
+      - name: Install stuart (venv)
         run: |
           python3 -m venv /opt/stuart-venv
           /opt/stuart-venv/bin/pip install --upgrade pip
           /opt/stuart-venv/bin/pip install edk2-pytool-library edk2-pytool-extensions
-          #
-          # MU BaseTools 的插件依赖（DebugMacroCheck 需要 regex 等）。
-          # 优先用官方 requirements；没有再兜底显式装。
-          #
           if [ -f MU_BASECORE/BaseTools/pip-requirements.txt ]; then
             /opt/stuart-venv/bin/pip install -r MU_BASECORE/BaseTools/pip-requirements.txt
           fi
@@ -61,30 +53,48 @@ jobs:
       - name: stuart_update
         run: stuart_update -c Platforms/Rk3588Pkg/PlatformBuild.py
 
-      - name: stuart_build (DEBUG / GCC)
+      - name: stuart_build (matrix target / GCC)
         run: |
           export GCC_AARCH64_PREFIX=/usr/bin/aarch64-linux-gnu-
-          stuart_build -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC
+          stuart_build -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC TARGET=${{ matrix.target }}
 
-      - name: List FV outputs
-        if: always()
-        run: find Build -name '*.Fv' -exec ls -la {} \; || true
+      - name: Package FIT (boot_fit path)
+        run: |
+          bash tools/make_fit.sh \
+            Build/Rk3588Pkg/${{ matrix.target }}_GCC/FV/BL33_AP_UEFI.Fv \
+            Resources/rk3588s-su30pro-ssd-v11.dtb out/
 
-      - name: Upload FV (success)
+      - name: Package BootShim (ABL path)
+        run: |
+          FD=Build/Rk3588Pkg/${{ matrix.target }}_GCC/FV/NOR_FLASH_IMAGE.fd
+          FDSIZE=$(printf "0x%X" $(stat -c %s $FD))
+          aarch64-linux-gnu-gcc -c tools/bootshim/BootShim.S -o BootShim.elf \
+            -DFD_BASE=0x00400000 -DFD_SIZE=$FDSIZE -DREQUIRES_KERNEL_HEADER=1
+          aarch64-linux-gnu-objcopy -O binary BootShim.elf BootShim.bin
+          mkdir -p out/bootshim
+          cp BootShim.bin out/bootshim/
+          cp $FD out/bootshim/Rk3588Pkg.fd
+          cat BootShim.bin $FD > out/bootshim/bootshim-TARGET.bin
+          ls -la out/bootshim/
+
+      - name: Upload firmware (success)
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: BL33-FV
-          path: Build/**/FV/*.Fv
+          name: uefi-${{ matrix.target }}
+          path: |
+            out/edk2.fit
+            out/bootshim/**
+            Build/**/FV/BL33_AP_UEFI.Fv
+            Build/**/FV/NOR_FLASH_IMAGE.fd
           if-no-files-found: error
 
-      - name: Upload logs (always, for error iteration)
+      - name: Upload logs (always)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-logs
+          name: build-logs-${{ matrix.target }}
           path: |
             Build/**/*.log
-            **/BUILD_ERROR*.txt
           if-no-files-found: ignore
           retention-days: 14
