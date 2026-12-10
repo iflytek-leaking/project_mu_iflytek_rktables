@@ -1,4 +1,4 @@
-name: Build (stuart / GCC / matrix)
+name: Build (stuart / GCC / device x target matrix)
 
 on:
   push:
@@ -10,7 +10,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [DEBUG, RELEASE]
+        include:
+          - { device: Rk3588Pkg, target: DEBUG,   dtb: rk3588s-su30pro-ssd-v11.dtb }
+          - { device: Rk3588Pkg, target: RELEASE, dtb: rk3588s-su30pro-ssd-v11.dtb }
+          - { device: T20Pro,    target: DEBUG,   dtb: rk3588s-ctg3-v1.dtb }
+          - { device: T20Pro,    target: RELEASE, dtb: rk3588s-ctg3-v1.dtb }
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -32,7 +36,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential uuid-dev nasm acpica-tools device-tree-compiler \
-            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu u-boot-tools \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
             mono-runtime ca-certificates-mono
           aarch64-linux-gnu-gcc --version | head -1
 
@@ -53,16 +57,17 @@ jobs:
       - name: stuart_update
         run: stuart_update -c Platforms/Rk3588Pkg/PlatformBuild.py
 
-      - name: stuart_build (matrix target / GCC)
+      - name: stuart_build (${{ matrix.device }} / ${{ matrix.target }} / GCC)
         run: |
           export GCC_AARCH64_PREFIX=/usr/bin/aarch64-linux-gnu-
-          stuart_build -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC TARGET=${{ matrix.target }}
+          stuart_build -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC \
+            TARGET=${{ matrix.target }} RK_DEVICE=${{ matrix.device }}
 
       - name: Package FIT (boot_fit path)
         run: |
           bash tools/make_fit.sh \
             Build/Rk3588Pkg/${{ matrix.target }}_GCC/FV/BL33_AP_UEFI.Fv \
-            Resources/rk3588s-su30pro-ssd-v11.dtb out/
+            Resources/${{ matrix.dtb }} out/
 
       - name: Package BootShim (ABL path)
         run: |
@@ -74,14 +79,14 @@ jobs:
           mkdir -p out/bootshim
           cp BootShim.bin out/bootshim/
           cp $FD out/bootshim/Rk3588Pkg.fd
-          cat BootShim.bin $FD > out/bootshim/bootshim-TARGET.bin
+          cat BootShim.bin $FD > out/bootshim/bootshim.bin
           ls -la out/bootshim/
 
       - name: Upload firmware (success)
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: uefi-${{ matrix.target }}
+          name: uefi-${{ matrix.device }}-${{ matrix.target }}
           path: |
             out/edk2.fit
             out/bootshim/**
@@ -93,7 +98,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-logs-${{ matrix.target }}
+          name: build-logs-${{ matrix.device }}-${{ matrix.target }}
           path: |
             Build/**/*.log
           if-no-files-found: ignore
