@@ -1,0 +1,105 @@
+name: Build Both Devices (device x target matrix)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { device: Rk3588Pkg, target: DEBUG,   dtb: rk3588s-su30pro-ssd-v11.dtb }
+          - { device: Rk3588Pkg, target: RELEASE, dtb: rk3588s-su30pro-ssd-v11.dtb }
+          - { device: T20Pro,    target: DEBUG,   dtb: rk3588s-ctg3-v1.dtb }
+          - { device: T20Pro,    target: RELEASE, dtb: rk3588s-ctg3-v1.dtb }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clone mu_basecore + mu_plus (release/202608)
+        run: |
+          git clone --depth 1 --shallow-submodules --recurse-submodules \
+            --branch release/202608 \
+            https://github.com/microsoft/mu_basecore.git MU_BASECORE
+          git clone --depth 1 --branch release/202608 \
+            https://github.com/microsoft/mu_plus.git MU_PLUS
+          git -C MU_BASECORE log --oneline -1
+          rm -f MU_BASECORE/BaseTools/Bin/iasl_ext_dep.yaml \
+                MU_BASECORE/BaseTools/Bin/nasm_ext_dep.yaml
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential uuid-dev nasm acpica-tools device-tree-compiler \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            mono-runtime ca-certificates-mono
+          aarch64-linux-gnu-gcc --version | head -1
+
+      - name: Install stuart (venv)
+        run: |
+          python3 -m venv /opt/stuart-venv
+          /opt/stuart-venv/bin/pip install --upgrade pip
+          /opt/stuart-venv/bin/pip install edk2-pytool-library edk2-pytool-extensions
+          if [ -f MU_BASECORE/BaseTools/pip-requirements.txt ]; then
+            /opt/stuart-venv/bin/pip install -r MU_BASECORE/BaseTools/pip-requirements.txt
+          fi
+          /opt/stuart-venv/bin/pip install regex
+          echo /opt/stuart-venv/bin >> $GITHUB_PATH
+
+      - name: stuart_setup
+        run: stuart_setup -c Platforms/Rk3588Pkg/PlatformBuild.py
+
+      - name: stuart_update
+        run: stuart_update -c Platforms/Rk3588Pkg/PlatformBuild.py
+
+      - name: stuart_build (${{ matrix.device }} / ${{ matrix.target }} / GCC)
+        run: |
+          export GCC_AARCH64_PREFIX=/usr/bin/aarch64-linux-gnu-
+          stuart_build -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC \
+            TARGET=${{ matrix.target }} RK_DEVICE=${{ matrix.device }}
+
+      - name: Package FIT (boot_fit path)
+        run: |
+          bash tools/make_fit.sh \
+            Build/Rk3588Pkg/${{ matrix.target }}_GCC/FV/BL33_AP_UEFI.Fv \
+            Resources/${{ matrix.dtb }} out/
+
+      - name: Package BootShim (ABL path)
+        run: |
+          FD=Build/Rk3588Pkg/${{ matrix.target }}_GCC/FV/NOR_FLASH_IMAGE.fd
+          FDSIZE=$(printf "0x%X" $(stat -c %s $FD))
+          aarch64-linux-gnu-gcc -c tools/bootshim/BootShim.S -o BootShim.elf \
+            -DFD_BASE=0x00400000 -DFD_SIZE=$FDSIZE -DREQUIRES_KERNEL_HEADER=1
+          aarch64-linux-gnu-objcopy -O binary BootShim.elf BootShim.bin
+          mkdir -p out/bootshim
+          cp BootShim.bin out/bootshim/
+          cp $FD out/bootshim/Rk3588Pkg.fd
+          cat BootShim.bin $FD > out/bootshim/bootshim.bin
+          ls -la out/bootshim/
+
+      - name: Upload firmware (success)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uefi-${{ matrix.device }}-${{ matrix.target }}
+          path: |
+            out/edk2.fit
+            out/bootshim/**
+            Build/**/FV/BL33_AP_UEFI.Fv
+            Build/**/FV/NOR_FLASH_IMAGE.fd
+          if-no-files-found: error
+
+      - name: Upload logs (always)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs-${{ matrix.device }}-${{ matrix.target }}
+          path: |
+            Build/**/*.log
+          if-no-files-found: ignore
+          retention-days: 14
