@@ -66,20 +66,20 @@ jobs:
       - name: Package FIT (boot_fit path)
         run: |
           bash tools/make_fit.sh \
-            Build/Rk3588Pkg/${{ matrix.target }}_GCC/FV/BL33_AP_UEFI.Fv \
+            Build/${{ matrix.device }}/${{ matrix.target }}_GCC/FV/BL33_AP_UEFI.Fv \
             Resources/${{ matrix.dtb }} out/
 
       - name: Package BootShim (ABL path)
         run: |
-          FD=Build/Rk3588Pkg/${{ matrix.target }}_GCC/FV/NOR_FLASH_IMAGE.fd
+          FD=Build/${{ matrix.device }}/${{ matrix.target }}_GCC/FV/NOR_FLASH_IMAGE.fd
           FDSIZE=$(printf "0x%X" $(stat -c %s $FD))
           aarch64-linux-gnu-gcc -c tools/bootshim/BootShim.S -o BootShim.elf \
             -DFD_BASE=0x00400000 -DFD_SIZE=$FDSIZE -DREQUIRES_KERNEL_HEADER=1
           aarch64-linux-gnu-objcopy -O binary BootShim.elf BootShim.bin
           mkdir -p out/bootshim
           cp BootShim.bin out/bootshim/
-          cp $FD out/bootshim/Rk3588Pkg.fd
-          cat BootShim.bin $FD > out/bootshim/bootshim.bin
+          cp $FD out/bootshim/${{ matrix.device }}.fd
+          cat BootShim.bin $FD > out/bootshim/bootshim-${{ matrix.device }}-${{ matrix.target }}.bin
           ls -la out/bootshim/
 
       - name: Upload firmware (success)
