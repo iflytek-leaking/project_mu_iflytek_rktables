@@ -1,0 +1,643 @@
+From 35c2b5cb7f2ad37f5f793ae678468662e28a2f5e Mon Sep 17 00:00:00 2001
+From: mu-rk3588 <dev@local>
+Date: Wed, 9 Dec 2026 23:26:01 +0000
+Subject: [PATCH 2/7] docs: README status M1 achieved + USB log console;
+ reference sources and license declaration section
+
+---
+ Conf/.AutoGenIdFile.txt                       |   4 +-
+ .../Rk3588Pkg/Device/t20pro/Board.fdf.inc     |  14 ++
+ Platforms/Rk3588Pkg/Device/t20pro/DXE.dsc.inc |  25 +++
+ .../Rk3588Pkg/Device/t20pro/Defines.dsc.inc   |  12 ++
+ .../Drivers/PwmBacklightDxe/PwmBacklightDxe.c |  97 ++++++++++
+ .../PwmBacklightDxe/PwmBacklightDxe.inf       |  35 ++++
+ .../Device/t20pro/PcdsFixedAtBuild.dsc.inc    |  53 +++++
+ Platforms/Rk3588Pkg/PlatformBuild.py          |  13 +-
+ Platforms/Rk3588Pkg/T20Pro.dsc                |  53 +++++
+ Platforms/Rk3588Pkg/T20Pro.fdf                | 183 ++++++++++++++++++
+ README.md                                     |  27 ++-
+ 11 files changed, 511 insertions(+), 5 deletions(-)
+ create mode 100644 Platforms/Rk3588Pkg/Device/t20pro/Board.fdf.inc
+ create mode 100644 Platforms/Rk3588Pkg/Device/t20pro/DXE.dsc.inc
+ create mode 100644 Platforms/Rk3588Pkg/Device/t20pro/Defines.dsc.inc
+ create mode 100644 Platforms/Rk3588Pkg/Device/t20pro/Drivers/PwmBacklightDxe/PwmBacklightDxe.c
+ create mode 100644 Platforms/Rk3588Pkg/Device/t20pro/Drivers/PwmBacklightDxe/PwmBacklightDxe.inf
+ create mode 100644 Platforms/Rk3588Pkg/Device/t20pro/PcdsFixedAtBuild.dsc.inc
+ create mode 100644 Platforms/Rk3588Pkg/T20Pro.dsc
+ create mode 100644 Platforms/Rk3588Pkg/T20Pro.fdf
+
+diff --git a/Conf/.AutoGenIdFile.txt b/Conf/.AutoGenIdFile.txt
+index 00e3baf..6755ad7 100644
+--- a/Conf/.AutoGenIdFile.txt
++++ b/Conf/.AutoGenIdFile.txt
+@@ -1,3 +1,3 @@
+ Arch=AARCH64
+-BuildDir=/root/gift/mu-rk3588/Build/Rk3588Pkg/DEBUG_GCC
+-PlatformGuid=c2f0a6b4-1d3e-4a77-8b90-5e6c7d2a9f14
++BuildDir=/root/gift/mu-rk3588/Build/Rk3588T20Pro/DEBUG_GCC
++PlatformGuid=4b8e1d6c-3f92-4a75-b1e8-7d0c2f5a93e6
+diff --git a/Platforms/Rk3588Pkg/Device/t20pro/Board.fdf.inc b/Platforms/Rk3588Pkg/Device/t20pro/Board.fdf.inc
+new file mode 100644
+index 0000000..0348671
+--- /dev/null
++++ b/Platforms/Rk3588Pkg/Device/t20pro/Board.fdf.inc
+@@ -0,0 +1,14 @@
++# T20Pro 板级模块（进 FV.FvMain）
++
++  # ACPI 表（暂复用 SU30 Pro 的 Dsdt）
++  INF RuleOverride = ACPITABLE $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/AcpiTables/AcpiTables.inf
++
++  # ADC 按键
++  INF $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/Drivers/AdcKeysDxe/AdcKeysDxe.inf
++
++  # PWM 背光（T20Pro 专属）
++  INF $(PLATFORM_DIRECTORY)/Device/t20pro/Drivers/PwmBacklightDxe/PwmBacklightDxe.inf
++
++  # USB gadget 日志
++  INF Silicon/Rockchip/Drivers/Dwc3GadgetDxe/Dwc3GadgetDxe.inf
++  INF Silicon/Rockchip/Drivers/UsbLogDxe/UsbLogDxe.inf
+diff --git a/Platforms/Rk3588Pkg/Device/t20pro/DXE.dsc.inc b/Platforms/Rk3588Pkg/Device/t20pro/DXE.dsc.inc
+new file mode 100644
+index 0000000..cad62c0
+--- /dev/null
++++ b/Platforms/Rk3588Pkg/Device/t20pro/DXE.dsc.inc
+@@ -0,0 +1,25 @@
++# T20Pro 板级组件
++
++[Components.common]
++  #
++  # ACPI 表（暂复用 SU30 Pro 的 Dsdt——ACPI 板差异迭代后拆分）
++  #
++  $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/AcpiTables/AcpiTables.inf
++
++  #
++  # ADC 按键（SARADC ch1；阈值与 SU30 完全相同 17000/417000 µV——两板同设计）
++  # 零改动复用 SU30 Pro 驱动（合并时移至共享位置）
++  #
++  $(PLATFORM_DIRECTORY)/Device/iflytek-su30pro/Drivers/AdcKeysDxe/AdcKeysDxe.inf
++
++  #
++  # PWM 背光（PWM12 = Controller3/Ch0，25µs；面板电源 GPIO1_B1）
++  # T20Pro 专属（SU30 是 KTZ8868 I2C 背光）
++  #
++  $(PLATFORM_DIRECTORY)/Device/t20pro/Drivers/PwmBacklightDxe/PwmBacklightDxe.inf
++
++  #
++  # USB gadget 日志（/dev/ttyACM0）
++  #
++  Silicon/Rockchip/Drivers/Dwc3GadgetDxe/Dwc3GadgetDxe.inf
++  Silicon/Rockchip/Drivers/UsbLogDxe/UsbLogDxe.inf
+diff --git a/Platforms/Rk3588Pkg/Device/t20pro/Defines.dsc.inc b/Platforms/Rk3588Pkg/Device/t20pro/Defines.dsc.inc
+new file mode 100644
+index 0000000..8d0caf4
+--- /dev/null
++++ b/Platforms/Rk3588Pkg/Device/t20pro/Defines.dsc.inc
+@@ -0,0 +1,12 @@
++# T20Pro（BestService CTG3.0，RK3588 非 S）板级宏定义
++#
++# device_config.txt: ctg3 | T20Pro，基于RK3588硬件平台
++
++# 显示：eDP（InnoLux P120ZDG-BF4，2160x1440@206MHz，
++#       经 edp0@0xFDEC0000 + hdptxphy0，force-hpd，接 VP2）
++# 无 MIPI DSI / DSC / 双通道（与 SU30 Pro 的最大差异）
++
++# 触摸：UEFI 阶段不启用，交给 OS 驱动
++!ifndef T20PRO_TOUCH_IN_UEFI
++  DEFINE T20PRO_TOUCH_IN_UEFI = FALSE
++!endif
+diff --git a/Platforms/Rk3588Pkg/Device/t20pro/Drivers/PwmBacklightDxe/PwmBacklightDxe.c b/Platforms/Rk3588Pkg/Device/t20pro/Drivers/PwmBacklightDxe/PwmBacklightDxe.c
+new file mode 100644
+index 0000000..3ed128c
+--- /dev/null
++++ b/Platforms/Rk3588Pkg/Device/t20pro/Drivers/PwmBacklightDxe/PwmBacklightDxe.c
+@@ -0,0 +1,97 @@
++/** @file
++  T20Pro PWM 背光驱动（PWM12 = Controller3/Channel0，25us 周期）
++
++  面板电源：vcc3v3_lcd_edp = GPIO1_B1（高有效，regulator-boot-on）
++  DTS 时序：prepare-delay 120ms → enable-delay 120ms
++  背光 DTS：pwms = <&pwm12 0 25000 0>（正常极性），亮度表 0-255 渐变
++
++  PWMLib 的 Controller 编号是寄存器组而非 DTS pwmN：
++    Controller3 = 0xfebf0000（pwm12-15），PWM12 = Controller3 + Channel0
++  （见 docs/VENDOR_FINDINGS.md 的编号陷阱章节）
++
++  SPDX-License-Identifier: BSD-2-Clause-Patent
++**/
++
++#include <Uefi.h>
++#include <Library/UefiBootServicesTableLib.h>
++#include <Library/DebugLib.h>
++#include <Library/TimerLib.h>
++#include <Library/GpioLib.h>
++#include <Library/PWMLib.h>
++
++//
++// 面板电源：vcc3v3_lcd_edp（ctg3.dtsi:206-213，GPIO1_B1 高有效）
++//
++#define PANEL_POWER_BANK     1
++#define PANEL_POWER_PIN      GPIO_PIN_PB1
++
++//
++// 背光 PWM：pwm12m0（ctg3.dtsi:1739 pinctrl；rk3588s.dtsi:5594 pwm12 @ 0xFEBF0000）
++//
++#define BL_PWM_CONTROLLER    3
++#define BL_PWM_CHANNEL       0
++#define BL_PERIOD_NS         25000U
++#define BL_DEFAULT_PERCENT   70
++
++#define PANEL_PREPARE_DELAY_US  (120 * 1000U)
++#define PANEL_ENABLE_DELAY_US   (120 * 1000U)
++
++STATIC PWM_DATA  mBacklightPwm;
++
++/**
++  设置背光亮度（百分比）。
++**/
++STATIC
++VOID
++BacklightSetBrightness (
++  IN UINT32  Percent
++  )
++{
++  if (Percent > 100) {
++    Percent = 100;
++  }
++
++  mBacklightPwm.DutyNs = mBacklightPwm.PeriodNs * Percent / 100;
++  RkPwmSetConfig (&mBacklightPwm);
++  RkPwmEnable (&mBacklightPwm);
++}
++
++/**
++  T20Pro PWM 背光初始化：
++    1. 面板电源轨 GPIO1_B1 拉高（regulator-boot-on 的固件侧保证）
++    2. 等 prepare-delay（120ms）
++    3. PWM12 配置 + 使能（默认 70%）
++    4. 等 enable-delay（120ms）
++**/
++EFI_STATUS
++EFIAPI
++PwmBacklightDxeInitialize (
++  IN EFI_HANDLE        ImageHandle,
++  IN EFI_SYSTEM_TABLE  *SystemTable
++  )
++{
++  mBacklightPwm.ControllerID = BL_PWM_CONTROLLER;
++  mBacklightPwm.ChannelID    = BL_PWM_CHANNEL;
++  mBacklightPwm.PeriodNs     = BL_PERIOD_NS;
++  mBacklightPwm.Polarity     = TRUE;
++
++  //
++  // 1. 面板电源轨（vcc3v3_lcd_edp，GPIO1_B1 高有效，ctg3.dtsi:206-213）
++  //
++  GpioPinSetDirection (PANEL_POWER_BANK, PANEL_POWER_PIN, GPIO_PIN_OUTPUT);
++  GpioPinWrite (PANEL_POWER_BANK, PANEL_POWER_PIN, TRUE);
++  MicroSecondDelay (PANEL_PREPARE_DELAY_US);
++
++  //
++  // 2. PWM 背光（DTS pwms = <&pwm12 0 25000 0>：正常极性）
++  //
++  BacklightSetBrightness (BL_DEFAULT_PERCENT);
++  MicroSecondDelay (PANEL_ENABLE_DELAY_US);
++
++  DEBUG ((
++    DEBUG_INFO,
++    "PwmBacklightDxe: PWM12 backlight enabled (70%%)\n"
++    ));
++
++  return EFI_SUCCESS;
++}
+diff --git a/Platforms/Rk3588Pkg/Device/t20pro/Drivers/PwmBacklightDxe/PwmBacklightDxe.inf b/Platforms/Rk3588Pkg/Device/t20pro/Drivers/PwmBacklightDxe/PwmBacklightDxe.inf
+new file mode 100644
+index 0000000..cb8c449
+--- /dev/null
++++ b/Platforms/Rk3588Pkg/Device/t20pro/Drivers/PwmBacklightDxe/PwmBacklightDxe.inf
+@@ -0,0 +1,35 @@
++#/** @file
++#
++#  T20Pro PWM 背光驱动（PWM12 = Controller3/Ch0）
++#
++#  SPDX-License-Identifier: BSD-2-Clause-Patent
++#
++#**/
++
++[Defines]
++  INF_VERSION                    = 0x00010019
++  BASE_NAME                      = PwmBacklightDxe
++  FILE_GUID                      = a3c92d51-8e47-4b6a-9d10-5f2b8c4e7a19
++  MODULE_TYPE                    = DXE_DRIVER
++  VERSION_STRING                 = 1.0
++  ENTRY_POINT                    = PwmBacklightDxeInitialize
++
++[Sources.common]
++  PwmBacklightDxe.c
++
++[Packages]
++  MdePkg/MdePkg.dec
++  Silicon/Rockchip/RockchipPkg.dec
++  Silicon/Rockchip/RK3588/RK3588.dec
++
++[LibraryClasses]
++  UefiDriverEntryPoint
++  DebugLib
++  IoLib
++  TimerLib
++  GpioLib
++  PWMLib
++  UefiBootServicesTableLib
++
++[Depex]
++  gRockchipPlatformConfigAppliedProtocolGuid
+diff --git a/Platforms/Rk3588Pkg/Device/t20pro/PcdsFixedAtBuild.dsc.inc b/Platforms/Rk3588Pkg/Device/t20pro/PcdsFixedAtBuild.dsc.inc
+new file mode 100644
+index 0000000..63e7b19
+--- /dev/null
++++ b/Platforms/Rk3588Pkg/Device/t20pro/PcdsFixedAtBuild.dsc.inc
+@@ -0,0 +1,53 @@
++# T20Pro 板级 PCD（对照 Mu-Silicium 的 SiliciumPkg.dsc.inc 模式）
++
++[PcdsFixedAtBuild.common]
++  gRockchipTokenSpaceGuid.PcdPlatformName|"T20Pro"
++  gRockchipTokenSpaceGuid.PcdPlatformVendorName|"iFlytek"
++  gRockchipTokenSpaceGuid.PcdFamilyName|"RK3588"
++  gRockchipTokenSpaceGuid.PcdBoardName|"bestservice-ctg3"
++  gRockchipTokenSpaceGuid.PcdDeviceTreeName|"ctg3-v1"
++
++  #
++  # USB gadget：usbdp0 的 DWC3 @ 0xFC000000（ctg3.dtsi:1184 usbdp_phy0 okay）
++  # → Dwc3GadgetDxe 跑 CDC-ACM 日志串口（/dev/ttyACM0）
++  #
++  gRockchipTokenSpaceGuid.PcdDwc3GadgetBaseAddress|0x00000000FC000000
++
++  #
++  # USBDP PHY0（ctg3.dtsi:1184-1210：orientation/altmode/usbdp_phy0_dp/_u3 同款）
++  #
++  gRK3588TokenSpaceGuid.PcdUsbDpPhy0Supported|TRUE
++  gRK3588TokenSpaceGuid.PcdDp0LaneMux|{ 0x2, 0x3 }
++
++  #
++  # RTC：HYM8563 @ I2C2 / 0x51（ctg3.dtsi:374；SU30 在 I2C6）
++  #
++  gRockchipTokenSpaceGuid.PcdRtc8563Bus|2
++
++  #
++  # I2C 从机：仅 RTC 0x51（ctg3 无 KTZ8868——背光走 PWM12）
++  #
++  gRockchipTokenSpaceGuid.PcdI2cSlaveAddresses|{ 0x51 }
++  gRockchipTokenSpaceGuid.PcdI2cSlaveBuses|{ 2 }
++  gRockchipTokenSpaceGuid.PcdI2cSlaveBusesRuntimeSupport|{ TRUE }
++
++  #
++  # 显示连接器：仅 eDP0（0x80；ctg3.dtsi:320 &edp0 okay + force-hpd）
++  # 优先级由 RK3588Dxe/Display.c 运行时从本数组自动填充
++  # （P0 修复后为掩码比较；无串口 TTL 的屏显调试后续走 mu_plus ColorBar）
++  #
++  gRK3588TokenSpaceGuid.PcdDisplayConnectors|{CODE({
++    VOP_OUTPUT_IF_EDP0
++  })}
++
++  #
++  # 配置表模式：纯 ACPI（D5）
++  #
++  gRK3588TokenSpaceGuid.PcdConfigTableModeDefault|1
++
++  #
++  # ComboPhy：仅 combphy0_ps → pcie2x1l2（WiFi，seg4；ctg3.dtsi:293/855）
++  # 无 SSD（pcie2x1l1 不存在于 ctg3）→ ComboPhy2 保持默认关
++  #
++  gRK3588TokenSpaceGuid.PcdComboPhy0Switchable|FALSE
++  gRK3588TokenSpaceGuid.PcdComboPhy0ModeDefault|$(COMBO_PHY_MODE_PCIE)
+diff --git a/Platforms/Rk3588Pkg/PlatformBuild.py b/Platforms/Rk3588Pkg/PlatformBuild.py
+index 2d6cac0..7c10dd4 100644
+--- a/Platforms/Rk3588Pkg/PlatformBuild.py
++++ b/Platforms/Rk3588Pkg/PlatformBuild.py
+@@ -117,13 +117,24 @@ class PlatformBuilder(UefiBuilder, BuildSettingsManager):
+         self.env.SetValue("TARGET_ARCH", env["TARGET_ARCH"], "Rk3588Pkg")
+         self.env.SetValue("PLATFORM_NAME", env["PLATFORM_NAME"], "Rk3588Pkg")
+         #
++        # 多设备支持：RK_DEVICE 构建变量选择设备 DSC（Device/<名>/ 为其包目录）。
++        #   Rk3588Pkg（默认）= SU30 Pro（iflytek-su30pro）
++        #   T20Pro           = BestService CTG3.0（RK3588 非 S）
++        # 用法：stuart_build ... RK_DEVICE=T20Pro
++        #
++        device = shell_environment.GetBuildVars().GetValue("RK_DEVICE", "Rk3588Pkg")
++        self.env.SetValue("RK_DEVICE", device, "Rk3588Pkg")
++        #
+         # 必须显式设置：否则 BaseTools 的 Conf/target.template 默认值
+         # （ACTIVE_PLATFORM = EmulatorPkg/EmulatorPkg.dsc）会经
+         # Build/Conf/target.txt 灌进来，指向一个不存在的包导致构建失败。
+         # （首次 CI 构建的真实失败原因，见 run 47855728876）
++        # ACTIVE_PLATFORM 按 RK_DEVICE 切换设备 DSC。
+         #
+         self.env.SetValue(
+-            "ACTIVE_PLATFORM", "Rk3588Pkg/Rk3588Pkg.dsc", "Platform Hardcoded"
++            "ACTIVE_PLATFORM",
++            "Rk3588Pkg/" + device + ".dsc",
++            "Platform Hardcoded",
+         )
+         return 0
+ 
+diff --git a/Platforms/Rk3588Pkg/T20Pro.dsc b/Platforms/Rk3588Pkg/T20Pro.dsc
+new file mode 100644
+index 0000000..a9f28ff
+--- /dev/null
++++ b/Platforms/Rk3588Pkg/T20Pro.dsc
+@@ -0,0 +1,53 @@
++## @file
++# T20Pro.dsc — BestService CTG3.0 / 讯飞 T20Pro（RK3588 非 S，BL33 only）
++#
++# 与 Rk3588Pkg.dsc（SU30 Pro）的差异：
++#   - 平台基线：RK3588 非 S（RK3588Platform.dsc.inc）
++#   - 显示：eDP（InnoLux 2160x1440，经 edp0 + hdptxphy0），非 MIPI DSI + DSC
++#   - 背光：PWM12（无 KTZ8868）
++#   - 无 SSD（pcie2x1l1 不存在）
++#
++# SPDX-License-Identifier: BSD-2-Clause-Patent
++##
++
++[Defines]
++  PLATFORM_NAME                  = Rk3588Pkg
++  PLATFORM_GUID                  = 4b8e1d6c-3f92-4a75-b1e8-7d0c2f5a93e6
++  PLATFORM_VERSION               = 0.1
++  DSC_SPECIFICATION              = 0x00010019
++  OUTPUT_DIRECTORY               = Build/Rk3588T20Pro
++  SUPPORTED_ARCHITECTURES        = AARCH64
++  BUILD_TARGETS                  = DEBUG|RELEASE|NOOPT
++  SKUID_IDENTIFIER               = DEFAULT
++  FLASH_DEFINITION               = Rk3588Pkg/T20Pro.fdf
++  PLATFORM_DIRECTORY             = Platforms/Rk3588Pkg
++  RK_PLATFORM_FVMAIN_MODULES     = $(PLATFORM_DIRECTORY)/Device/t20pro/Board.fdf.inc
++
++  DEFINE RK3588_GMAC_ENABLE      = FALSE
++  DEFINE RK_RTC8563_ENABLE       = TRUE
++  DEFINE RK_DW_HDMI_QP_ENABLE    = FALSE
++  DEFINE RK_PCA95XX_ENABLE       = FALSE
++  DEFINE RK_SD_ENABLE            = FALSE
++  DEFINE RK_AMD_GOP_ENABLE       = FALSE
++  DEFINE RK_X86_EMULATOR_ENABLE  = FALSE
++
++  #
++  # 板级宏（T20Pro）
++  #
++!include Rk3588Pkg/Device/t20pro/Defines.dsc.inc
++
++  #
++  # RK3588 非 S 基线（多出 PCIe3 控制器与第四路 USB——DTS 未接线的保持关闭）
++  #
++!include Silicon/Rockchip/RK3588/RK3588Platform.dsc.inc
++
++[LibraryClasses.common]
++  RockchipPlatformLib|Platforms/Rk3588Pkg/Library/Rk3588PlatformLib/RockchipPlatformLib.inf
++
++[PcdsFixedAtBuild.common]
++!include Rk3588Pkg/Device/t20pro/PcdsFixedAtBuild.dsc.inc
++
++  gRockchipTokenSpaceGuid.PcdDwcSdhciDisableHs400|TRUE
++
++[Components.common]
++!include Rk3588Pkg/Device/t20pro/DXE.dsc.inc
+diff --git a/Platforms/Rk3588Pkg/T20Pro.fdf b/Platforms/Rk3588Pkg/T20Pro.fdf
+new file mode 100644
+index 0000000..7b149f2
+--- /dev/null
++++ b/Platforms/Rk3588Pkg/T20Pro.fdf
+@@ -0,0 +1,183 @@
++## @file
++# T20Pro.fdf — BestService CTG3.0 / 讯飞 T20Pro flash 描述
++# （与 Rk3588Pkg.fdf 相同的地址布局：FV @ 0x400000，NV @ 0x900000）
++#
++# SPDX-License-Identifier: BSD-2-Clause-Patent
++##
++#  SPDX-License-Identifier: BSD-2-Clause-Patent
++#
++##
++
++################################################################################
++#
++# FD Section
++# The [FD] Section is made up of the definition statements and a
++# description of what goes into  the Flash Device Image.  Each FD section
++# defines one flash "device" image.  A flash device image may be one of
++# the following: Removable media bootable image (like a boot floppy
++# image,) an Option ROM image (that would be "flashed" into an add-in
++# card,) a System "Flash"  image (that would be burned into a system's
++# flash) or an Update ("Capsule") image that will be used to update and
++# existing system flash.
++#
++################################################################################
++
++[FD.NOR_FLASH_IMAGE]
++BaseAddress   = 0x00400000|gArmTokenSpaceGuid.PcdFdBaseAddress  # BL33 FV base = U-Boot kernel_addr_r (boot_fit)
++Size          = 0x00600000|gArmTokenSpaceGuid.PcdFdSize         # FV(5M) + NV(192K)
++ErasePolarity = 1
++
++# This one is tricky, it must be: BlockSize * NumBlocks = Size
++BlockSize     = 0x00001000
++NumBlocks     = 0x600
++
++################################################################################
++#
++# Following are lists of FD Region layout which correspond to the locations of different
++# images within the flash device.
++#
++# Regions must be defined in ascending order and may not overlap.
++#
++# A Layout Region start with a eight digit hex offset (leading "0x" required) followed by
++# the pipe "|" character, followed by the size of the region, also in hex with the leading
++# "0x" characters. Like:
++# Offset|Size
++# PcdOffsetCName|PcdSizeCName
++# RegionType <FV, DATA, or FILE>
++#
++################################################################################
++0x00000000|0x00500000
++gArmTokenSpaceGuid.PcdFvBaseAddress|gArmTokenSpaceGuid.PcdFvSize
++FV = BL33_AP_UEFI
++
++# NV_VARIABLE_STORE
++0x00500000|0x00010000
++gEfiMdeModulePkgTokenSpaceGuid.PcdFlashNvStorageVariableBase64|gEfiMdeModulePkgTokenSpaceGuid.PcdFlashNvStorageVariableSize
++
++# NV_FTW_WORKING header
++0x00510000|0x00010000
++gEfiMdeModulePkgTokenSpaceGuid.PcdFlashNvStorageFtwWorkingBase64|gEfiMdeModulePkgTokenSpaceGuid.PcdFlashNvStorageFtwWorkingSize
++
++# NV_FTW_WORKING data
++0x00520000|0x00010000
++gEfiMdeModulePkgTokenSpaceGuid.PcdFlashNvStorageFtwSpareBase64|gEfiMdeModulePkgTokenSpaceGuid.PcdFlashNvStorageFtwSpareSize
++
++################################################################################
++#
++# FV Section
++#
++# [FV] section is used to define what components or modules are placed within a flash
++# device file.  This section also defines order the components and modules are positioned
++# within the image.  The [FV] section consists of define statements, set statements and
++# module statements.
++#
++################################################################################
++
++[FV.FvMain]
++BlockSize          = 0x40
++NumBlocks          = 0         # This FV gets compressed so make it just big enough
++FvAlignment        = 8         # FV alignment and FV attributes setting.
++ERASE_POLARITY     = 1
++MEMORY_MAPPED      = TRUE
++STICKY_WRITE       = TRUE
++LOCK_CAP           = TRUE
++LOCK_STATUS        = TRUE
++WRITE_DISABLED_CAP = TRUE
++WRITE_ENABLED_CAP  = TRUE
++WRITE_STATUS       = TRUE
++WRITE_LOCK_CAP     = TRUE
++WRITE_LOCK_STATUS  = TRUE
++READ_DISABLED_CAP  = TRUE
++READ_ENABLED_CAP   = TRUE
++READ_STATUS        = TRUE
++READ_LOCK_CAP      = TRUE
++READ_LOCK_STATUS   = TRUE
++
++  #
++  # Prioritized components, ignoring dependency expressions
++  #
++  APRIORI DXE {
++!include Silicon/Rockchip/FvMainAprioriDxe.fdf.inc
++  }
++
++  #
++  # Common components
++  #
++!include Silicon/Rockchip/FvMainModules.fdf.inc
++
++  #
++  # General platform manager
++  #
++  INF Silicon/Rockchip/RK3588/Drivers/RK3588Dxe/RK3588Dxe.inf
++
++  #
++  # PCI Support
++  #
++!if $(RK3588_PCIE_ENABLE) == TRUE
++  INF ArmPkg/Drivers/ArmPciCpuIo2Dxe/ArmPciCpuIo2Dxe.inf
++  INF MdeModulePkg/Bus/Pci/PciBusDxe/PciBusDxe.inf
++  INF MdeModulePkg/Bus/Pci/PciHostBridgeDxe/PciHostBridgeDxe.inf
++  INF MdeModulePkg/Bus/Pci/NvmExpressDxe/NvmExpressDxe.inf
++  INF EmbeddedPkg/Drivers/NonCoherentIoMmuDxe/NonCoherentIoMmuDxe.inf
++!endif
++
++  #
++  # USB/DP PHY Driver
++  #
++  INF Silicon/Rockchip/RK3588/Drivers/UsbDpPhyDxe/UsbDpPhyDxe.inf
++
++  #
++  # Rockchip GMAC Support
++  #
++!if $(RK3588_GMAC_ENABLE) == TRUE
++  INF Silicon/Rockchip/RK3588/Drivers/GmacPlatformDxe/GmacPlatformDxe.inf
++  INF Silicon/Synopsys/DesignWare/Drivers/DwcEqosSnpDxe/DwcEqosSnpDxe.inf
++!endif
++
++  #
++  # ACPI Support
++  #
++  INF Silicon/Rockchip/RK3588/Drivers/AcpiPlatformDxe/AcpiPlatformDxe.inf
++
++  #
++  # Device Tree Support
++  #
++!if $(RK_FDT_ENABLE) == TRUE
++  INF Silicon/Rockchip/RK3588/Drivers/FdtPlatformDxe/FdtPlatformDxe.inf
++!endif
++
++  #
++  # Custom platform components
++  #
++!include $(RK_PLATFORM_FVMAIN_MODULES)
++
++[FV.BL33_AP_UEFI]
++FvAlignment        = 8
++ERASE_POLARITY     = 1
++MEMORY_MAPPED      = TRUE
++STICKY_WRITE       = TRUE
++LOCK_CAP           = TRUE
++LOCK_STATUS        = TRUE
++WRITE_DISABLED_CAP = TRUE
++WRITE_ENABLED_CAP  = TRUE
++WRITE_STATUS       = TRUE
++WRITE_LOCK_CAP     = TRUE
++WRITE_LOCK_STATUS  = TRUE
++READ_DISABLED_CAP  = TRUE
++READ_ENABLED_CAP   = TRUE
++READ_STATUS        = TRUE
++READ_LOCK_CAP      = TRUE
++READ_LOCK_STATUS   = TRUE
++
++  #
++  # Common PEI components
++  #
++!include Silicon/Rockchip/FvCompactModules.fdf.inc
++
++  FILE FV_IMAGE = 9E21FD93-9C72-4c15-8C4B-E77F1DB2D792 {
++    SECTION GUIDED EE4E5898-3914-4259-9D6E-DC7BD79403CF PROCESSING_REQUIRED = TRUE {
++      SECTION FV_IMAGE = FVMAIN
++    }
++  }
++
++!include Silicon/Rockchip/FvRules.fdf.inc
+diff --git a/README.md b/README.md
+index 57c5d9c..5d31696 100644
+--- a/README.md
++++ b/README.md
+@@ -2,9 +2,11 @@
+ 
+ RK3588（首个目标：讯飞 SU30 Pro 平板）UEFI 固件，**基于 Project Mu**，从 edk2-rk3588 变基而来。
+ 
+-> 状态：**静态骨架（M0）**。尚未编译、未上真机。未验证之处均标 TODO。
++> 状态：**M1 已达成（2026-12-08）**——DEBUG/RELEASE 双变体编译通过（本地 aarch64 原生 + GitHub Actions x86_64 matrix），FIT 与 BootShim 包自动产出。**未上真机**（M2 待设备操作）。
++> 调试：无串口 TTL——**USB Type-C 即日志口**（DWC3 gadget → /dev/ttyACM0，全量 DEBUG 直播，见 [docs/DEBUG_MAP.md](docs/DEBUG_MAP.md)）。
+ >
+ > 👉 **想先看"为什么这样做"，读 [docs/REPORT.md](docs/REPORT.md)** —— 技术报告，含失败分类学。
++> **真机调试看 [docs/DEBUG_MAP.md](docs/DEBUG_MAP.md)** —— 全量失败点地图（六阶段 + 109 模块 GUID 反查）。
+ > 本 README 是使用说明，不是设计说明。
+ 
+ ## 为什么变基到 MU
+@@ -82,7 +84,7 @@ git remote add origin <你的仓库地址>
+ git push -u origin main --tags
+ <BR><BR><BR>
+ 
+-## 校验（四个，都不需要编译）
++## 校验（七个，都不需要编译）
+ 
+ ```bash
+ ./tools/run_checks.sh               # 一次跑完下面三个
+@@ -115,3 +117,24 @@ git push -u origin main --tags
+ mkdir -p /tmp/t/Platforms/X && echo '[Defines]' > /tmp/t/Platforms/X/X.dsc
+ python3 tools/check_board_pcds.py --root /tmp/t   # 期望 FAIL
+ ```
++
++## 参考来源与许可声明
++
++本仓库是**移植集成**工作——各组件来自下列上游，许可证随上游：
++
++| 来源 | 本仓库中的部分 | 许可 |
++|---|---|---|
++| [Project Mu](https://github.com/microsoft/mu_basecore)（mu_basecore，release/202608） | 构建底座：MdePkg/MdeModulePkg/SecurityPkg/EmbeddedPkg… | BSD-2-Clause-Patent |
++| [Project Mu](https://github.com/microsoft/mu_plus)（mu_plus，release/202608） | AdvLoggerPkg（全量日志）、MsCorePkg（库实现） | BSD-2-Clause-Patent |
++| [edk2-rockchip](https://github.com/edk2-porting/edk2-rockchip)（Rockchip/Mario Bălănică） | Silicon/Rockchip SoC 层移植源（含我方 20+ 修复） | BSD-2-Clause-Patent |
++| [Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium)（Project-Silicium） | tools/bootshim BootShim 源；库映射矩阵参照 | BSD-2-Clause-Patent |
++| [mu_tiano_platforms](https://github.com/microsoft/mu_tiano_platforms)（Microsoft） | AdvLogger 集成模式参照；CI 结构参照 | BSD-2-Clause-Patent |
++| Rockchip vendor kernel（rk3588s 内核树） | 寄存器序列参照（DWC3/VOP2/DSI）；Resources 板级 DTB **由 GPL-2.0 DTS 编译** | GPL-2.0（DTS 部分） |
++| 讯飞 SU30 Pro 出厂固件 | 硬件参数对照基准（DTS/驱动行为），未复制代码 | — |
++
++**声明**：
++
++1. 本仓库自有代码（Platforms 板级驱动、tools、docs）以 BSD-2-Clause-Patent 提供（见 LICENSE）。
++2. Silicon/Rockchip 保留上游 edk2-rockchip 的原始许可头。
++3. Resources 下的 DTB 编译自 GPL-2.0 设备树源文件——**如以二进制形式分发固件**，按 GPL-2.0 第 3 条需同时提供对应 DTS 源（tools/build_dtb.sh + 内核树即源）。
++4. BootShim 移植自 Mu-Silicium（BSD-2-Clause-Patent），保留原版权声明于文件头。
+\ No newline at end of file
+-- 
+2.43.0
+
