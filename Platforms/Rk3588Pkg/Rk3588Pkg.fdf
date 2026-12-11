@@ -151,6 +151,15 @@ READ_LOCK_STATUS   = TRUE
   #
 !include $(RK_PLATFORM_FVMAIN_MODULES)
 
+  #
+  # SimpleInit —— 图形 UEFI 启动 UI（UEFI_APPLICATION，BDS 里 F3/音量上 热键启动）。
+  # 库组件由 Rk3588Pkg.dsc 的 SimpleInitSubset.inc 注册，这里只进应用本体
+  # （gSimpleInitFileGuid = 6D77B2BB-69EB-42AB-BECF-4F40C89568C3）。
+  # 注意：INF 路径必须与 DSC [Components] 里的写法完全一致（包相对路径，
+  # 经 PACKAGES_PATH 解析），否则 FV makefile 找不到模块的 .map 产物。
+  #
+  INF src/main/SimpleInitMain.inf
+
 [FV.BL33_AP_UEFI]
 FvAlignment        = 8
 ERASE_POLARITY     = 1

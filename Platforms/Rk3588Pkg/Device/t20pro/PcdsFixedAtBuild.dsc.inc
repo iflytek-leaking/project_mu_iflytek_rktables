@@ -51,3 +51,12 @@
   #
   gRK3588TokenSpaceGuid.PcdComboPhy0Switchable|FALSE
   gRK3588TokenSpaceGuid.PcdComboPhy0ModeDefault|$(COMBO_PHY_MODE_PCIE)
+
+  #
+  # SimpleInit（图形启动 UI）：
+  #   - DPI（=LVGL 字体缩放基准）先与 SU30 Pro 同配 300（rk35xx 高分屏同款），
+  #     真机按 InnoLux P120ZDG-BF4 (2160x1440 eDP) 实际观感再调。
+  #   - 横屏面板不旋转；无触摸，鼠标相关 PCD 保持默认。
+  #
+  gSimpleInitTokenSpaceGuid.PcdGuiDefaultDPI|300
+  gSimpleInitTokenSpaceGuid.PcdGuiDefaultRotate|0

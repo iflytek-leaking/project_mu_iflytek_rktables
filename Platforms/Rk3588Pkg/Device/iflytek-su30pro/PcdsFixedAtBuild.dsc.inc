@@ -98,3 +98,12 @@
   # DSC 1.2，slice 756x24
   # 具体 PCD 名称取决于 DisplayLib 的实现，待 M2 确认
 
+  #
+  # SimpleInit（图形启动 UI）：
+  #   - DPI（=LVGL 字体缩放基准）先与 T20Pro 同配 300（rk35xx 高分屏同款），
+  #     真机按 NT36532E 实际观感再调。
+  #   - 横屏面板不旋转；无触摸，鼠标相关 PCD 保持默认。
+  #
+  gSimpleInitTokenSpaceGuid.PcdGuiDefaultDPI|300
+  gSimpleInitTokenSpaceGuid.PcdGuiDefaultRotate|0
+

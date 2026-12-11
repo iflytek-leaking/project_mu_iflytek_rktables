@@ -78,6 +78,15 @@
 #define ADC_KEYS_ERROR_LOG_INTERVAL 128
 
 //
+// Long-press: volume-down held for this many poll ticks (50 ms each) emits a
+// single SCAN_SUSPEND keystroke.  simple-init (uefi_keyboard.c) maps
+// SCAN_SUSPEND to LV_KEY_ENTER, which gives these tablets a "confirm" action
+// even though the only physical keys are the two volume buttons and there is
+// no power/ENTER key wired into UEFI.
+//
+#define ADC_KEYS_LONG_PRESS_TICKS   60U  // 60 x 50 ms = 3 s
+
+//
 // Internal key identifiers.  UINTN so that they can be compared against the
 // debounce state without casts.
 //
@@ -141,6 +150,14 @@ STATIC UINTN          mQueueCount;
 STATIC UINTN  mStableKey;
 STATIC UINTN  mCandidateKey;
 STATIC UINTN  mCandidateCount;
+
+//
+// Long-press state (volume-down -> SCAN_SUSPEND).  mLongPressTicks counts
+// poll ticks the stable key has been held; mLongPressSent makes the
+// SCAN_SUSPEND a one-shot per physical press.
+//
+STATIC UINTN   mLongPressTicks;
+STATIC BOOLEAN mLongPressSent;
 
 STATIC UINT32  mAdcErrorCount;
 
@@ -251,6 +268,35 @@ AdcKeysUpdateState (
   if (Sample == mStableKey) {
     mCandidateKey   = ADC_KEYS_KEY_NONE;
     mCandidateCount = 0;
+
+    //
+    // Key held: accumulate long-press ticks for the volume-down confirm
+    // gesture.  The edge-triggered press above has already been reported;
+    // this only fires once per press (mLongPressSent).
+    //
+    if ((Sample == ADC_KEYS_KEY_VOLUME_DOWN) && !mLongPressSent) {
+      EFI_INPUT_KEY  LongPressKey;
+
+      if (++mLongPressTicks < ADC_KEYS_LONG_PRESS_TICKS) {
+        return;
+      }
+
+      mLongPressSent = TRUE;
+      LongPressKey.ScanCode    = SCAN_SUSPEND;
+      LongPressKey.UnicodeChar = CHAR_NULL;
+      AdcKeysEnqueue (&LongPressKey);
+
+      if (mSimpleTextIn.WaitForKey != NULL) {
+        gBS->SignalEvent (mSimpleTextIn.WaitForKey);
+      }
+
+      DEBUG ((
+        DEBUG_INFO,
+        "%a: volume-down long press, SCAN_SUSPEND queued\n",
+        __func__
+        ));
+    }
+
     return;
   }
 
@@ -268,6 +314,8 @@ AdcKeysUpdateState (
   mStableKey      = Sample;
   mCandidateKey   = ADC_KEYS_KEY_NONE;
   mCandidateCount = 0;
+  mLongPressTicks = 0;
+  mLongPressSent  = FALSE;
 
   if (Sample == ADC_KEYS_KEY_NONE) {
     return;
@@ -386,6 +434,8 @@ AdcKeysReset (
   mStableKey      = ADC_KEYS_KEY_NONE;
   mCandidateKey   = ADC_KEYS_KEY_NONE;
   mCandidateCount = 0;
+  mLongPressTicks = 0;
+  mLongPressSent  = FALSE;
 
   gBS->RestoreTPL (OldTpl);
 
@@ -462,6 +512,8 @@ AdcKeysDxeEntryPoint (
   mStableKey      = ADC_KEYS_KEY_NONE;
   mCandidateKey   = ADC_KEYS_KEY_NONE;
   mCandidateCount = 0;
+  mLongPressTicks = 0;
+  mLongPressSent  = FALSE;
   mAdcErrorCount  = 0;
 
   Status = gBS->CreateEvent (

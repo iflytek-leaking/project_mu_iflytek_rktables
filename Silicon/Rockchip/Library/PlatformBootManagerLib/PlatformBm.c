@@ -474,6 +474,73 @@ PlatformRegisterFvBootOption (
   EfiBootManagerFreeLoadOptions (BootOptions, BootOptionCount);
 }
 
+/**
+  Add one more hot key to the boot option of an FV file that has already been
+  registered via PlatformRegisterFvBootOption().  The existing helper binds a
+  single key per registration; SimpleInit wants both F3 (USB keyboard) and
+  volume-up (ADC keys), so scan the Boot#### variables for the same FV file
+  device path and attach the extra key.
+**/
+STATIC
+VOID
+PlatformAddFvBootOptionKey (
+  CONST EFI_GUID  *FileGuid,
+  EFI_INPUT_KEY   *Key
+  )
+{
+  EFI_STATUS                         Status;
+  EFI_BOOT_MANAGER_LOAD_OPTION       *BootOptions;
+  UINTN                              BootOptionCount;
+  MEDIA_FW_VOL_FILEPATH_DEVICE_PATH  FileNode;
+  EFI_LOADED_IMAGE_PROTOCOL          *LoadedImage;
+  EFI_DEVICE_PATH_PROTOCOL           *DevicePath;
+  UINTN                              Index;
+  UINTN                              SizeOption;
+  UINTN                              SizeNew;
+
+  Status = gBS->HandleProtocol (
+                  gImageHandle,
+                  &gEfiLoadedImageProtocolGuid,
+                  (VOID **)&LoadedImage
+                  );
+  ASSERT_EFI_ERROR (Status);
+
+  EfiInitializeFwVolDevicepathNode (&FileNode, FileGuid);
+  DevicePath = DevicePathFromHandle (LoadedImage->DeviceHandle);
+  ASSERT (DevicePath != NULL);
+  DevicePath = AppendDevicePathNode (
+                 DevicePath,
+                 (EFI_DEVICE_PATH_PROTOCOL *)&FileNode
+                 );
+  ASSERT (DevicePath != NULL);
+
+  BootOptions = EfiBootManagerGetLoadOptions (
+                  &BootOptionCount,
+                  LoadOptionTypeBoot
+                  );
+
+  SizeNew = GetDevicePathSize (DevicePath);
+  for (Index = 0; Index < BootOptionCount; Index++) {
+    SizeOption = GetDevicePathSize (BootOptions[Index].FilePath);
+    if ((SizeOption == SizeNew) &&
+        (CompareMem (BootOptions[Index].FilePath, DevicePath, SizeNew) == 0))
+    {
+      Status = EfiBootManagerAddKeyOptionVariable (
+                 NULL,
+                 (UINT16)BootOptions[Index].OptionNumber,
+                 0,
+                 Key,
+                 NULL
+                 );
+      ASSERT (Status == EFI_SUCCESS || Status == EFI_ALREADY_STARTED);
+      break;
+    }
+  }
+
+  FreePool (DevicePath);
+  EfiBootManagerFreeLoadOptions (BootOptions, BootOptionCount);
+}
+
 STATIC
 VOID
 GetPlatformOptions (
@@ -746,7 +813,9 @@ PlatformRegisterOptionsAndKeys (
   EFI_INPUT_KEY                 F2;
   EFI_INPUT_KEY                 Esc;
   EFI_INPUT_KEY                 F1;
+  EFI_INPUT_KEY                 F3;
   EFI_INPUT_KEY                 F4;
+  EFI_INPUT_KEY                 VolUp;
   EFI_BOOT_MANAGER_LOAD_OPTION  BootOption;
 
   GetPlatformOptions ();
@@ -793,6 +862,19 @@ PlatformRegisterOptionsAndKeys (
   F1.ScanCode    = SCAN_F1;
   F1.UnicodeChar = CHAR_NULL;
   PlatformRegisterFvBootOption (&gUefiShellFileGuid, L"UEFI Shell", 0, &F1);
+
+  //
+  // Register SimpleInit (graphical boot UI, LVGL) - F3 on a USB keyboard,
+  // or volume-up on devices whose only keys are the ADC volume buttons
+  // (AdcKeysDxe reports them as SCAN_UP / SCAN_DOWN).
+  //
+  F3.ScanCode    = SCAN_F3;
+  F3.UnicodeChar = CHAR_NULL;
+  PlatformRegisterFvBootOption (&gSimpleInitFileGuid, L"Simple Init", 0, &F3);
+
+  VolUp.ScanCode    = SCAN_UP;
+  VolUp.UnicodeChar = CHAR_NULL;
+  PlatformAddFvBootOptionKey (&gSimpleInitFileGuid, &VolUp);
 
   //
   // Register Maskrom Reset

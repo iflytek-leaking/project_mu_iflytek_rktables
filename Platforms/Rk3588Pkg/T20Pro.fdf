@@ -151,6 +151,13 @@ READ_LOCK_STATUS   = TRUE
   #
 !include $(RK_PLATFORM_FVMAIN_MODULES)
 
+  #
+  # SimpleInit —— 图形 UEFI 启动 UI（UEFI_APPLICATION，BDS 里 F3/音量上 热键启动）。
+  # 库组件由 T20Pro.dsc 的 SimpleInitSubset.inc 注册，这里只进应用本体。
+  # INF 路径必须与 DSC [Components] 写法完全一致（包相对路径）。
+  #
+  INF src/main/SimpleInitMain.inf
+
 [FV.BL33_AP_UEFI]
 FvAlignment        = 8
 ERASE_POLARITY     = 1

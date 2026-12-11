@@ -38,6 +38,8 @@ class CommonPlatform:
         "Platforms",
         "MU_BASECORE",
         "MU_PLUS",
+        # SimpleInit（图形 UEFI 启动 UI，git submodule @ master）
+        "SimpleInit",
     )
 
     @staticmethod
@@ -139,6 +141,77 @@ class PlatformBuilder(UefiBuilder, BuildSettingsManager):
         return 0
 
     def PlatformPreBuild(self):
+        return self._build_simpleinit_rootfs()
+
+    @staticmethod
+    def _build_simpleinit_rootfs():
+        #
+        # SimpleInit 的内建 rootfs 必须在 EDK2 构建前生成：
+        #   scripts/gen-rootfs-source.sh <SI> <SI>/build <裁剪后的 root>
+        # 产物 SimpleInit/build/{rootfs.c,rootfs_data.o} 被
+        # src/SimpleInitRootFS.inf 直接当源码吃进。
+        #
+        # 裁剪：把 SimpleInit/root 复制到 Build/SimpleInitRoot，
+        # 去掉 CJK 字体（wqy-mono-microhei.ttf，4.3MB raw）与 gui-http
+        # （web 资产，UEFI 启动 UI 用不到），再交给打包脚本。
+        #
+        import shutil
+        import subprocess
+
+        workspace = CommonPlatform.WorkspaceRoot
+        si_dir = os.path.join(workspace, "SimpleInit")
+        script = os.path.join(si_dir, "scripts", "gen-rootfs-source.sh")
+        build_dir = os.path.join(si_dir, "build")
+        stage_root = os.path.join(workspace, "Build", "SimpleInitRoot")
+
+        if not os.path.isdir(si_dir):
+            raise Exception("SimpleInit submodule missing: %s" % si_dir)
+
+        host_cc = shutil.which("gcc")
+        if host_cc is None:
+            raise Exception("host gcc not found (needed by gen-rootfs-source.sh)")
+
+        # 交叉编译器：rootfs_data.o 要以 AARCH64 ELF .o 进 INF 链接。
+        # GCC_AARCH64_PREFIX 由构建命令 export（shell env，不是 stuart build var）。
+        cross_prefix = os.environ.get("GCC_AARCH64_PREFIX", "")
+        cross_gcc = None
+        if cross_prefix and os.path.exists(cross_prefix + "gcc"):
+            cross_gcc = cross_prefix + "gcc"
+        else:
+            cross_gcc = shutil.which("aarch64-linux-gnu-gcc")
+        if cross_gcc is None:
+            raise Exception(
+                "aarch64 cross gcc not found (export GCC_AARCH64_PREFIX=...)"
+            )
+
+        # 1) 组装精简 root（幂等：每次预构建重建）
+        if os.path.isdir(stage_root):
+            shutil.rmtree(stage_root)
+        shutil.copytree(
+            os.path.join(si_dir, "root"),
+            stage_root,
+            symlinks=True,  # root/etc/mtab 等是 dangling symlink，打包脚本按链接原样编码
+            ignore=shutil.ignore_patterns(
+                "wqy-mono-microhei.ttf",  # CJK 字体，4.3MB raw / ~1.4MB LZMA
+                "gui-http",               # web GUI 资产，UEFI 侧不用
+            ),
+        )
+
+        # 2) 打包 root -> rootfs.c/rootfs.bin -> rootfs_data.o
+        os.makedirs(build_dir, exist_ok=True)
+        env = dict(os.environ)
+        env["HOSTCC"] = host_cc
+        env["CC"] = cross_gcc
+        cmd = ["bash", script, si_dir, build_dir, stage_root]
+        print(" - SimpleInit rootfs: " + " ".join(cmd))
+        result = subprocess.run(cmd, env=env, cwd=si_dir)
+        if result.returncode != 0:
+            raise Exception("gen-rootfs-source.sh failed: rc=%d" % result.returncode)
+
+        for artifact in ("rootfs.c", "rootfs.bin", "rootfs_data.o"):
+            path = os.path.join(build_dir, artifact)
+            if not os.path.isfile(path):
+                raise Exception("SimpleInit rootfs artifact missing: %s" % path)
         return 0
 
     def PlatformPostBuild(self):

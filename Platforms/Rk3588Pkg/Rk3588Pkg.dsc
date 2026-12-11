@@ -60,6 +60,13 @@
   #
 !include Silicon/Rockchip/RK3588/RK3588SPlatform.dsc.inc
 
+  #
+  # SimpleInit（图形 UEFI 启动 UI，LVGL）—— git submodule + PACKAGES_PATH 接线。
+  # 必须放在 RK3588SPlatform.dsc.inc 之后：subset 不映射 FdtLib，
+  # 保持 Rockchip.dsc.inc 里 MdePkg BaseFdtLib 的映射不被覆盖。
+  #
+!include Silicon/Rockchip/RK3588/SimpleInitSubset.inc
+
 [LibraryClasses.common]
   RockchipPlatformLib|Platforms/Rk3588Pkg/Library/Rk3588PlatformLib/RockchipPlatformLib.inf
 
