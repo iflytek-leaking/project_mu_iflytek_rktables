@@ -11,10 +11,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { device: Rk3588Pkg, target: DEBUG,   dtb: rk3588s-su30pro-ssd-v11.dtb }
-          - { device: Rk3588Pkg, target: RELEASE, dtb: rk3588s-su30pro-ssd-v11.dtb }
-          - { device: T20Pro,    target: DEBUG,   dtb: rk3588s-ctg3-v1.dtb }
-          - { device: T20Pro,    target: RELEASE, dtb: rk3588s-ctg3-v1.dtb }
+          - { device: Rk3588Pkg, builddir: Rk3588Pkg,    target: DEBUG,   dtb: rk3588s-su30pro-ssd-v11.dtb }
+          - { device: Rk3588Pkg, builddir: Rk3588Pkg,    target: RELEASE, dtb: rk3588s-su30pro-ssd-v11.dtb }
+          - { device: T20Pro,    builddir: Rk3588T20Pro, target: DEBUG,   dtb: rk3588s-ctg3-v1.dtb }
+          - { device: T20Pro,    builddir: Rk3588T20Pro, target: RELEASE, dtb: rk3588s-ctg3-v1.dtb }
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -68,12 +68,12 @@ jobs:
       - name: Package FIT (boot_fit path)
         run: |
           bash tools/make_fit.sh \
-            Build/${{ matrix.device }}/${{ matrix.target }}_GCC/FV/BL33_AP_UEFI.Fv \
+            Build/${{ matrix.builddir }}/${{ matrix.target }}_GCC/FV/BL33_AP_UEFI.Fv \
             Resources/${{ matrix.dtb }} out/
 
       - name: Package BootShim (ABL path)
         run: |
-          FD=Build/${{ matrix.device }}/${{ matrix.target }}_GCC/FV/NOR_FLASH_IMAGE.fd
+          FD=Build/${{ matrix.builddir }}/${{ matrix.target }}_GCC/FV/NOR_FLASH_IMAGE.fd
           FDSIZE=$(printf "0x%X" $(stat -c %s $FD))
           aarch64-linux-gnu-gcc -c tools/bootshim/BootShim.S -o BootShim.elf \
             -DFD_BASE=0x00400000 -DFD_SIZE=$FDSIZE -DREQUIRES_KERNEL_HEADER=1
