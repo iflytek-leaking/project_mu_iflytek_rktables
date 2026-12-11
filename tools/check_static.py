@@ -39,7 +39,7 @@ TOKEN = re.compile(r"\b([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:inf|dec|dsc|fdf|inc))\b
 
 def scan_files():
     return [p for p in ROOT.rglob("*")
-            if "MU_BASECORE" not in p.parts and "MU_PLUS" not in p.parts
+            if "MU_BASECORE" not in p.parts and "MU_PLUS" not in p.parts and "SimpleInit" not in p.parts
             if p.suffix in (".dsc", ".fdf", ".inf", ".dec", ".inc")]
 
 
@@ -97,19 +97,20 @@ def main() -> int:
                     external_refs.add(ref)
                     continue
                 checked += 1
-                # 模拟 PACKAGES_PATH：仓库根之外，Platforms/ 与 Silicon/* 也是搜索根
+                # 模拟 PACKAGES_PATH：仓库根之外，Platforms/、Silicon/* 与 SimpleInit/ 也是搜索根
                 roots = [
                     ROOT,
                     ROOT / "Platforms",
                     ROOT / "Silicon" / "Rockchip",
                     ROOT / "Silicon" / "Rockchip" / "RK3588",
+                    ROOT / "SimpleInit",
                 ]
                 if not any((r / ref).exists() for r in roots):
                     problems.append((str(f.relative_to(ROOT)), ref))
 
     # Python 语法
     for py in ROOT.rglob("*.py"):
-        if "MU_BASECORE" in py.parts or "MU_PLUS" in py.parts:
+        if "MU_BASECORE" in py.parts or "MU_PLUS" in py.parts or "SimpleInit" in py.parts:
             continue
         try:
             py_compile.compile(str(py), cfile=tempfile.mktemp(), doraise=True)
