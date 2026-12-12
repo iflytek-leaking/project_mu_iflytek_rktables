@@ -1024,6 +1024,15 @@ LcdGraphicsSetMode (
       Crtc->SetPlane (Crtc, DisplayState);
     }
 
+    //
+    // vendor 顺序（rockchip_display.c）：connector pre_enable（面板上电 +
+    // DSI 控制器初始化 + 面板 init 命令）先于 CRTC enable——否则向未初始化
+    // 的面板推流（寄存器审计 ❌-3）。
+    //
+    if (Connector->Prepare != NULL) {
+      Connector->Prepare (Connector, DisplayState);
+    }
+
     if (Crtc->Enable != NULL) {
       Crtc->Enable (Crtc, DisplayState);
     }

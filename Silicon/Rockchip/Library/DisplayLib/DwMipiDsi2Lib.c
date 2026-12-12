@@ -681,7 +681,11 @@ static ssize_t dw_mipi_dsi2_transfer(struct dw_mipi_dsi2 *dsi2,
 			return ret;
 	}
 
-	if (dsi2->slave) {
+	//
+	// 寄存器审计 ❌-1 修复：读消息只走 master（vendor :538 语义——
+	// slave 读会超时挂起）；写消息保持双发镜像。
+	//
+	if (dsi2->slave && msg->rx_len == 0) {
 		ret = dw_mipi_dsi2_transfer(dsi2->slave, msg);
 		if (ret < 0)
 			return ret;
@@ -1534,7 +1538,7 @@ ROCKCHIP_CONNECTOR_PROTOCOL mDwMipiDsi2ConnectorOps = {
   NULL,
   DwMipiDsi2ConnectorGetTiming,
   NULL,
-  NULL,
+  DwMipiDsi2ConnectorPrepare,
   DwMipiDsi2ConnectorEnable,
   DwMipiDsi2ConnectorDisable,
   NULL
