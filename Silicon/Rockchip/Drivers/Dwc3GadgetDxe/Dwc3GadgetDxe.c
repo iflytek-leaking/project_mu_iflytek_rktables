@@ -1004,21 +1004,67 @@ Dwc3CoreSoftReset (
   VOID
   )
 {
+  UINTN  Index;
+  UINT32 Reg;
+
+  //
+  // 寄存器审计 ❌-3 修复：PHY/核心软复位位由硬件在复位完成后自清零。
+  // 旧实现盲等 100us 后强制清位——上一级（U-Boot fastboot）留下运行态时
+  // 复位未完成即继续，控制器卡死（枚举失败）。改为轮询自清零，100ms 超时，
+  // 与 vendor dwc3 core（dwc3_core_soft_reset/dwc3_phy_reset）一致。
+  //
   Dwc3AndThenOr (DWC3_GCTL, 0xFFFFFFFF, DWC3_GCTL_CORESOFTRESET);
 
   Dwc3AndThenOr (DWC3_GUSB3PIPECTL (0), 0xFFFFFFFF, DWC3_GUSB3PIPECTL_PHYSOFTRST);
   Dwc3AndThenOr (DWC3_GUSB2PHYCFG (0), 0xFFFFFFFF, DWC3_GUSB2PHYCFG_PHYSOFTRST);
 
   MemoryFence ();
-  MicroSecondDelay (100);
+
+  //
+  // 等 PHYSOFTRST 自清零（两个 PHY 都清完才继续）
+  //
+  for (Index = 0; Index < 1000; Index++) {
+    Reg  = Dwc3Read (DWC3_GUSB3PIPECTL (0));
+    Reg |= Dwc3Read (DWC3_GUSB2PHYCFG (0));
+
+    if ((Reg & (DWC3_GUSB3PIPECTL_PHYSOFTRST | DWC3_GUSB2PHYCFG_PHYSOFTRST)) == 0) {
+      break;
+    }
+
+    MicroSecondDelay (100);
+  }
+
+  if (Index == 1000) {
+    DEBUG ((
+      DEBUG_ERROR,
+      "Dwc3Gadget: PHY soft reset timeout (PIPECTL=0x%x CFG=0x%x)\n",
+      Dwc3Read (DWC3_GUSB3PIPECTL (0)),
+      Dwc3Read (DWC3_GUSB2PHYCFG (0))
+      ));
+  }
 
   Dwc3AndThenOr (DWC3_GUSB3PIPECTL (0), ~DWC3_GUSB3PIPECTL_PHYSOFTRST, 0);
   Dwc3AndThenOr (DWC3_GUSB2PHYCFG (0), ~DWC3_GUSB2PHYCFG_PHYSOFTRST, 0);
 
-  MemoryFence ();
-  MicroSecondDelay (100);
-
+  //
+  // 清 CSFTRST 并等自清零（部分 DWC3 版本硬件自清，双保险）
+  //
   Dwc3AndThenOr (DWC3_GCTL, ~DWC3_GCTL_CORESOFTRESET, 0);
+  MemoryFence ();
+
+  for (Index = 0; Index < 1000; Index++) {
+    Reg = Dwc3Read (DWC3_GCTL);
+
+    if ((Reg & DWC3_GCTL_CORESOFTRESET) == 0) {
+      break;
+    }
+
+    MicroSecondDelay (100);
+  }
+
+  if (Index == 1000) {
+    DEBUG ((DEBUG_ERROR, "Dwc3Gadget: core soft reset timeout (GCTL=0x%x)\n", Reg));
+  }
 }
 
 //
@@ -1420,6 +1466,28 @@ Dwc3GadgetDxeInitialize (
   if (mDev.Base == 0) {
     DEBUG ((DEBUG_ERROR, "Dwc3Gadget: PcdDwc3GadgetBaseAddress is not set\n"));
     return EFI_ABORTED;
+  }
+
+  //
+  // CRU 时钟门控显式开启（寄存器审计 ❌-2：boot 链路无人开 USB3OTG0 门控）。
+  // Rockchip 门控位写 1 到高 16 位 = 清门控 = 开时钟。
+  // GATE_CON42[4:6]（CRU+0x8A8）= ACLK/SUSPEND/REF_CLK_USB3OTG0（id 676-678）
+  // GATE_CON72[2]（CRU+0x920）= PCLK_USBDPPHY0（id 1154）
+  //
+  {
+    UINT64  CruBase = PcdGet64 (CruBaseAddr);
+
+    if (CruBase != 0) {
+      MmioWrite32 (
+        CruBase + 0x8A8,
+        (BIT4 | BIT5 | BIT6) << 16
+        );
+      MmioWrite32 (
+        CruBase + 0x920,
+        BIT2 << 16
+        );
+      DEBUG ((DEBUG_INFO, "Dwc3Gadget: CRU gates enabled (GATE_CON42[4:6], GATE_CON72[2])\n"));
+    }
   }
 
   //
