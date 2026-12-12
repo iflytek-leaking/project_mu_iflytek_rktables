@@ -121,5 +121,4 @@ jobs:
           gh release create "$TAG" rel/* \
             --repo "$REPO" \
             --title "UEFI $TAG" \
-            --notes "自动构建。刷写方式见 FLASHING.md（fastboot boot 零写入 / recovery 分区 dd）。
-DEBUG=全量日志（USB 直播调试）；RELEASE=正式版。FIT=boot_fit 路径；bootshim-*.bin=ABL 路径。"
+            --notes "自动构建。刷写方式见 FLASHING.md（fastboot boot 零写入 / recovery 分区 dd）。DEBUG=全量日志（USB 直播调试）；RELEASE=正式版。FIT=boot_fit 路径；bootshim-*.bin=ABL 路径。"
