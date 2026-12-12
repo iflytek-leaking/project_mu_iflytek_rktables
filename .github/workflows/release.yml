@@ -1,0 +1,125 @@
+name: Release (tag build, all devices)
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { device: Rk3588Pkg, builddir: Rk3588Pkg,    target: DEBUG,   dtb: rk3588s-su30pro-ssd-v11.dtb }
+          - { device: Rk3588Pkg, builddir: Rk3588Pkg,    target: RELEASE, dtb: rk3588s-su30pro-ssd-v11.dtb }
+          - { device: T20Pro,    builddir: Rk3588T20Pro, target: DEBUG,   dtb: rk3588s-ctg3-v1.dtb }
+          - { device: T20Pro,    builddir: Rk3588T20Pro, target: RELEASE, dtb: rk3588s-ctg3-v1.dtb }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Clone mu_basecore + mu_plus (release/202608)
+        run: |
+          git clone --depth 1 --shallow-submodules --recurse-submodules \
+            --branch release/202608 \
+            https://github.com/microsoft/mu_basecore.git MU_BASECORE
+          git clone --depth 1 --branch release/202608 \
+            https://github.com/microsoft/mu_plus.git MU_PLUS
+          rm -f MU_BASECORE/BaseTools/Bin/iasl_ext_dep.yaml \
+                MU_BASECORE/BaseTools/Bin/nasm_ext_dep.yaml
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential uuid-dev nasm acpica-tools device-tree-compiler \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu u-boot-tools \
+            mono-runtime ca-certificates-mono
+
+      - name: Install stuart (venv)
+        run: |
+          python3 -m venv /opt/stuart-venv
+          /opt/stuart-venv/bin/pip install --upgrade pip
+          /opt/stuart-venv/bin/pip install edk2-pytool-library edk2-pytool-extensions
+          if [ -f MU_BASECORE/BaseTools/pip-requirements.txt ]; then
+            /opt/stuart-venv/bin/pip install -r MU_BASECORE/BaseTools/pip-requirements.txt
+          fi
+          /opt/stuart-venv/bin/pip install regex
+          echo /opt/stuart-venv/bin >> $GITHUB_PATH
+
+      - name: stuart_setup
+        run: stuart_setup -c Platforms/Rk3588Pkg/PlatformBuild.py
+
+      - name: stuart_update
+        run: stuart_update -c Platforms/Rk3588Pkg/PlatformBuild.py
+
+      - name: stuart_build (${{ matrix.device }} / ${{ matrix.target }})
+        run: |
+          export GCC_AARCH64_PREFIX=/usr/bin/aarch64-linux-gnu-
+          stuart_build -c Platforms/Rk3588Pkg/PlatformBuild.py TOOL_CHAIN_TAG=GCC \
+            TARGET=${{ matrix.target }} RK_DEVICE=${{ matrix.device }}
+
+      - name: Package FIT + BootShim + rec-flashable
+        run: |
+          BDIR=Build/${{ matrix.builddir }}/${{ matrix.target }}_GCC/FV
+          bash tools/make_fit.sh \
+            $BDIR/BL33_AP_UEFI.Fv \
+            Resources/${{ matrix.dtb }} out/
+          FD=$BDIR/NOR_FLASH_IMAGE.fd
+          FDSIZE=$(printf "0x%X" $(stat -c %s $FD))
+          aarch64-linux-gnu-gcc -c tools/bootshim/BootShim.S -o BootShim.elf \
+            -DFD_BASE=0x00400000 -DFD_SIZE=$FDSIZE -DREQUIRES_KERNEL_HEADER=1
+          aarch64-linux-gnu-objcopy -O binary BootShim.elf BootShim.bin
+          mkdir -p out/bootshim
+          cp BootShim.bin out/bootshim/
+          cp $FD out/bootshim/${{ matrix.device }}.fd
+          cat BootShim.bin $FD > out/bootshim/bootshim-${{ matrix.device }}-${{ matrix.target }}.bin
+          cp out/edk2.fit out/uefi-${{ matrix.device }}-${{ matrix.target }}.fit
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rel-${{ matrix.device }}-${{ matrix.target }}
+          path: |
+            out/uefi-*.fit
+            out/bootshim/**
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    if: startsWith(github.ref, 'refs/tags/')
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Collect release files
+        run: |
+          mkdir rel
+          find artifacts -name 'uefi-*.fit' -exec cp {} rel/ \;
+          find artifacts -name 'bootshim-*.bin' -exec cp {} rel/ \;
+          cp docs/FLASHING.md rel/FLASHING.md
+          ls -la rel/
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" rel/* \
+            --repo "$REPO" \
+            --title "UEFI $TAG" \
+            --notes "自动构建。刷写方式见 FLASHING.md（fastboot boot 零写入 / recovery 分区 dd）。
+DEBUG=全量日志（USB 直播调试）；RELEASE=正式版。FIT=boot_fit 路径；bootshim-*.bin=ABL 路径。"
