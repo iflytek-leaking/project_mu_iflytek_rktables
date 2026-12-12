@@ -1470,8 +1470,12 @@ AnalogixDpConnectorDetect (
   OUT DISPLAY_STATE                *DisplayState
   )
 {
-  // Todo
-  return EFI_NOT_FOUND;
+  //
+  // eDP 内嵌屏默认在位（ctg3.dtsi force-hpd 语义一致）。
+  // 寄存器审计 §16c ❌-5：恒 EFI_NOT_FOUND 会使 LcdGraphicsOutputDxe
+  // 跳过 IdentifyDisplay，模式回退 640x480 级错误时序。
+  //
+  return EFI_SUCCESS;
 }
 
 ROCKCHIP_CONNECTOR_PROTOCOL  mDpConnectorOps = {

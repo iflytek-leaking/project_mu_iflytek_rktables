@@ -240,6 +240,23 @@ ApplyVariables (
   VOID
   )
 {
+  //
+  // 显示链 CRU 门控幂等开启（寄存器审计 §8：vendor U-Boot 用 evb DTS，
+  // 显示驱动真机不跑——显示时钟门控完全是我们固件自己的责任）。
+  // Rockchip 门控语义：写 1 到高 16 位 = 清对应低位 = 开时钟。
+  //
+  // GATE_CON52 (CRU+0x8D0)：id 832-845 → bit 0-13
+  //   VOP 根时钟×4、NIU×4、HCLK_VOP(840→b8)、ACLK_VOP(841→b9)、
+  //   DCLK_VOP0/1/2_SRC(842-844→b10-12)、DCLK_VOP0(845→b13)
+  MmioWrite32 (CRU_BASE + 0x8D0, 0x3FFF0000);
+  // GATE_CON53 (CRU+0x8D4)：id 848-855 → bit 0-7
+  //   DCLK_VOP1(848→b0)、DCLK_VOP2(849→b1)、DCLK_VOP3(850→b2)、
+  //   PCLK_VOPGRF(851→b3)、PCLK_DSIHOST0/1(852/853→b4/b5)、
+  //   CLK_DSIHOST0/1(854/855→b6/b7)
+  MmioWrite32 (CRU_BASE + 0x8D4, 0x00FF0000);
+  // GATE_CON3 (CRU+0x80C)：PCLK_MIPI_DCPHY0(62→bit14) + GRF(63→bit15)
+  MmioWrite32 (CRU_BASE + 0x80C, 0xC0000000);
+
   ApplyCpuClockVariables ();
   ApplyComboPhyVariables ();
   ApplyPcie30Variables ();

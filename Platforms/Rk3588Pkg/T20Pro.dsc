@@ -58,3 +58,43 @@
 
 [Components.common]
 !include Rk3588Pkg/Device/t20pro/DXE.dsc.inc
+
+#
+# 显示模式（寄存器审计 §16c：eDP 内嵌屏 + Detect 恒在位后需 CUSTOM 时序）
+# InnoLux P120ZDG-BF4 2160x1440@206MHz（ctg3.dtsi panel-timing）
+#
+[PcdsFixedAtBuild]
+  gRK3588TokenSpaceGuid.PcdDisplayModePresetDefault|{CODE({
+    DISPLAY_MODE_CUSTOM
+  })}
+  gRK3588TokenSpaceGuid.PcdDisplayModeCustomDefault|{CODE({
+    .OscFreq     = 206000,
+    .HActive     = 2160,
+    .HFrontPorch = 48,
+    .HSync       = 32,
+    .HBackPorch  = 80,
+    .HSyncActive = 0,
+    .VActive     = 1440,
+    .VFrontPorch = 3,
+    .VSync       = 10,
+    .VBackPorch  = 27,
+    .VSyncActive = 0,
+  })}
+
+[PcdsDynamicHii.common.DEFAULT]
+  gRK3588TokenSpaceGuid.PcdDisplayModePreset|L"DisplayModePreset"|gRK3588DxeFormSetGuid|0x0|{CODE({
+    DISPLAY_MODE_CUSTOM
+  })}
+  gRK3588TokenSpaceGuid.PcdDisplayModeCustom|L"DisplayModeCustom"|gRK3588DxeFormSetGuid|0x0|{CODE({
+    .OscFreq     = 206000,
+    .HActive     = 2160,
+    .HFrontPorch = 48,
+    .HSync       = 32,
+    .HBackPorch  = 80,
+    .HSyncActive = 0,
+    .VActive     = 1440,
+    .VFrontPorch = 3,
+    .VSync       = 10,
+    .VBackPorch  = 27,
+    .VSyncActive = 0,
+  })}
