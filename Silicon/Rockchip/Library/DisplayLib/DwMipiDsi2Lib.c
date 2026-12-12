@@ -1498,15 +1498,27 @@ DwMipiDsi2ConnectorGetTiming (
 }
 
 EFI_STATUS
+DwMipiDsi2ConnectorPrepare (
+	OUT ROCKCHIP_CONNECTOR_PROTOCOL          *This,
+	OUT DISPLAY_STATE                        *DisplayState
+	)
+{
+	//
+	// 寄存器审计 ❌-3：面板上电 + DSI pre_enable + init 序列——
+	// 必须在 CRTC enable 之前由 GOP 驱动调用（vendor 顺序）。
+	//
+	dw_mipi_dsi2_connector_prepare (This, DisplayState);
+
+	return EFI_SUCCESS;
+}
+
+EFI_STATUS
 DwMipiDsi2ConnectorEnable (
 	OUT ROCKCHIP_CONNECTOR_PROTOCOL          *This,
 	OUT DISPLAY_STATE                        *DisplayState
 	)
 {
 	int ret;
-
-	/* this should be called by the GOP driver instead */
-	dw_mipi_dsi2_connector_prepare (This, DisplayState);
 
 	ret = dw_mipi_dsi2_connector_enable(This, DisplayState);
 	if (ret)
