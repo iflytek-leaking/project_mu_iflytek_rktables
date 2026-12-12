@@ -15,16 +15,22 @@ fastboot boot uefi-<设备>-<目标>.fit
 
 ## 方式 B：塞 recovery 分区（按键可重复进入）
 
-> 原理：把 FIT 写进 recovery 分区，之后**按键进 rec = 进 UEFI**。
-> **写入前必须备份 + 核对分区大小**，分区小于 FIT 会被截断。
+> **必须用 `rec-*.img`，不能塞 raw FIT。**
+> vendor U-Boot 的 recovery 引导链（common/android_bootloader.c）只认
+> **Android boot image（"ANDROID!" magic）+ AVB 校验**；raw FIT（0xd00dfeed）
+> 格式检查过不去，rec 引导直接失败（黑屏，但 Android 正常启动不受影响）。
+> `rec-*.img` = Android boot image v2 包裹的 FV，kernel_addr=0x400000。
+>
+> 前提：**bootloader 已解锁**（AVB 校验错误仅在解锁态被允许）。
+> **写入前必须备份 + 核对分区大小**。
 
 ```bash
 # 设备端（root shell）
 REC=/dev/block/by-name/recovery
 blockdev --getsize64 $REC                      # ① 分区容量（字节）
 dd if=$REC of=/sdcard/recovery-backup.img      # ② 备份原 recovery
-ls -l uefi-<设备>-<目标>.fit                    # ③ FIT 大小必须 ≤ ①
-dd if=uefi-<设备>-<目标>.fit of=$REC           # ④ 写入
+ls -l rec-<设备>-<目标>.img                     # ③ 镜像大小必须 ≤ ①
+dd if=rec-<设备>-<目标>.img of=$REC            # ④ 写入
 sync
 adb reboot recovery                            # ⑤ 重启进 rec → UEFI
 ```
