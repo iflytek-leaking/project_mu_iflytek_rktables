@@ -33,6 +33,9 @@
             type = "flat_dt";
             arch = "arm64";
             compression = "none";
+            /* 显式 load：无 load 的 fdt 在 vendor bootm（USING_KERNEL_DTB
+             * post-process 会替换 src）路径上行为不确定，实测 T30 Pro 不开机 */
+            load = <0x02000000>;
             hash {
                 algo = "sha256";
             };
