@@ -85,6 +85,8 @@ jobs:
           cat BootShim.bin $FD > out/bootshim/bootshim-${{ matrix.device }}-${{ matrix.target }}.bin
           python3 tools/mkbootimg_min.py --kernel Build/${{ matrix.builddir }}/${{ matrix.target }}_GCC/FV/BL33_AP_UEFI.Fv \
             --kernel_addr 0x400000 -o out/rec-${{ matrix.label }}-${{ matrix.target }}.img
+          python3 tools/mkbootimg_min.py --kernel out/bootshim/bootshim-${{ matrix.label }}-${{ matrix.target }}.bin \
+            --kernel_addr 0x400000 -o out/bootshim-part-${{ matrix.label }}-${{ matrix.target }}.img
           ls -la out/bootshim/
 
       - name: Upload firmware (success)
@@ -95,6 +97,7 @@ jobs:
           path: |
             out/edk2.fit
             out/rec-*.img
+            out/bootshim-part-*.img
             out/bootshim/**
             Build/**/FV/BL33_AP_UEFI.Fv
             Build/**/FV/NOR_FLASH_IMAGE.fd

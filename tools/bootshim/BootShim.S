@@ -23,12 +23,34 @@ _Start:
   beq   _Entry
   ldr   x6,  =FD_SIZE
 
-_CopyLoop:
+  //
+  // 蹦床（trampoline）：把「拷贝循环 + 跳转」先复制到 FD 尾部之外
+  // （FD_BASE+FD_SIZE，独立于源/目标区间），再跳过去执行拷贝。
+  // 修复：Android 启动流程会把 combo 重定位到任意地址（真机实测
+  // 0x400000→0x480000），源区间与 FD_BASE 目标区重叠时，旧的单段
+  // 正向拷贝会用 FV 数据覆盖 shim 自身代码 → Synchronous Abort。
+  // 蹦床体只用寄存器（x4=src, x5=dst, x6=len 原样传入），无文字池，
+  // 位置无关，复制到哪都能跑。
+  //
+  adr   x7, _CopyLoop
+  mov   w0, #24            /* 6 words: ldp/stp/subs/b.ne + br x5 + pad */
+  ldr   x8, =FD_BASE
+  add   x8, x8, x6         /* x8 = FD_BASE + FD_SIZE（拷贝区间之外） */
+_TrampCopy:
+  ldr   w2, [x7], #4
+  str   w2, [x8], #4
+  subs  w0, w0, #4
+  b.ne  _TrampCopy
+  br    x8                 /* 进入蹦床 */
+
+_CopyLoop:                 /* 蹦床体（在 FD 尾外执行） */
   ldp   x2, x3, [x4], #16
   stp   x2, x3, [x5], #16
   subs  x6, x6, #16
   b.ne  _CopyLoop
-  ldr   x5, =FD_BASE
+  br    x5                 /* x5 = FD_BASE → FV 入口 */
+
+  .ltorg                /* 文字池必须落在 _Payload 之前（否则 FD 追加会覆盖池） */
 
 _Entry:
   br    x5
