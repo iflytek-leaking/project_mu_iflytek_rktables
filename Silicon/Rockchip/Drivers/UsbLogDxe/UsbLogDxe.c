@@ -464,6 +464,7 @@ UsbLogTick (
       }
 
       mUsbLogProtocol.Write (&mUsbLogProtocol, mAdvLineEntry.Message, mAdvLineEntry.MessageLen);
+      RamoopsAppend (mAdvLineEntry.Message, mAdvLineEntry.MessageLen);
       mUsbLogProtocol.Write (&mUsbLogProtocol, "\r\n", 2);
     } while (TRUE);
   }
@@ -534,6 +535,11 @@ UsbLogDxeInitialize (
     return EFI_OUT_OF_RESOURCES;
   }
   ZeroMem (mRing, USB_LOG_RING_SIZE);
+
+  //
+  // ramoops 缓冲定位（U-Boot 写的控制台区，Android pstore 可读）
+  //
+  RamoopsInit ();
 
   mUsbLogProtocol.Revision = ROCKCHIP_USB_LOG_PROTOCOL_REVISION;
   mUsbLogProtocol.Write    = UsbLogWrite;
