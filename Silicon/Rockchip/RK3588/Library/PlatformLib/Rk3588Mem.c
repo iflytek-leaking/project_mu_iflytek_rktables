@@ -76,6 +76,18 @@ ArmPlatformGetVirtualMemoryMap (
   VirtualMemoryInfo[Index].Type          = RK3588_MEM_UNMAPPED_REGION;
   VirtualMemoryInfo[Index++].Name        = L"TF-A + Shared Memory";
 
+  //
+  // ramoops（Android pstore，U-Boot 控制台写入区 @0x110000，896KB）。
+  // 必须显式映射：上面的 UNMAPPED 类型不建页表，直接访问 = DATA ABORT
+  // （真机复现：rec 镜像 boot 循环无日志，盲区审计 bs1 配套修复）。
+  //
+  VirtualMemoryTable[Index].PhysicalBase = 0x00110000;
+  VirtualMemoryTable[Index].VirtualBase  = VirtualMemoryTable[Index].PhysicalBase;
+  VirtualMemoryTable[Index].Length       = 0x000E0000;
+  VirtualMemoryTable[Index].Attributes   = ARM_MEMORY_REGION_ATTRIBUTE_UNCACHED_UNBUFFERED;
+  VirtualMemoryInfo[Index].Type          = RK3588_MEM_RESERVED_REGION;
+  VirtualMemoryInfo[Index++].Name        = L"ramoops";
+
   // Firmware Volume
   VirtualMemoryTable[Index].PhysicalBase = FixedPcdGet64 (PcdFvBaseAddress);
   VirtualMemoryTable[Index].VirtualBase  = VirtualMemoryTable[Index].PhysicalBase;
