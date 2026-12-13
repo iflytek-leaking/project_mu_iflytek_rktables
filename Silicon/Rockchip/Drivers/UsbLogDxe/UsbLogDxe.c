@@ -384,8 +384,12 @@ RamoopsInit (
         }
       }
       mRamoosCap = (Next - Addr - 12) / 2;
-      if (mRamoosCap > 0x8000) {
-        mRamoosCap = 0x8000;
+      //
+      // 区容量含 12 字节头：data 可用 = 区大小-12。boot-log 区 0x8000
+      // → data 上限 0x7FF4，再留 12 字节余量防越界写进下一区头。
+      //
+      if (mRamoosCap > 0x7F00) {
+        mRamoosCap = 0x7F00;
       }
       DEBUG ((DEBUG_INFO, "UsbLog: ramoops @0x%lx start=%u size=%u cap=%u\n", (UINT64)(UINTN)mRamoosBuf, mRamoosBuf->Start, mRamoosBuf->Size, mRamoosCap));
       break;
