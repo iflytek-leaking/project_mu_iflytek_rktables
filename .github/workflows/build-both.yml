@@ -81,8 +81,8 @@ jobs:
           aarch64-linux-gnu-objcopy -O binary BootShim.elf BootShim.bin
           mkdir -p out/bootshim
           cp BootShim.bin out/bootshim/
-          cp $FD out/bootshim/${{ matrix.device }}.fd
-          cat BootShim.bin $FD > out/bootshim/bootshim-${{ matrix.device }}-${{ matrix.target }}.bin
+          cp $FD out/bootshim/${{ matrix.label }}.fd
+          cat BootShim.bin $FD > out/bootshim/bootshim-${{ matrix.label }}-${{ matrix.target }}.bin
           python3 tools/mkbootimg_min.py --kernel Build/${{ matrix.builddir }}/${{ matrix.target }}_GCC/FV/BL33_AP_UEFI.Fv \
             --kernel_addr 0x400000 -o out/rec-${{ matrix.label }}-${{ matrix.target }}.img
           python3 tools/mkbootimg_min.py --kernel out/bootshim/bootshim-${{ matrix.label }}-${{ matrix.target }}.bin \
