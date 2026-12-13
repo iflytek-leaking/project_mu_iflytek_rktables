@@ -21,10 +21,14 @@ fastboot boot uefi-<设备>-<目标>.fit
 ## 方式 B：塞 recovery / boot 分区（按键可重复进入）
 
 > **必须用 `rec-*.img`（Android boot image v2 包裹的裸 FV，kernel_addr=0x400000）。
-> 不能塞 raw FIT（格式不过）、不能塞 bootshim-*.bin（见下方警告）。**
+> 不能塞 raw FIT（格式不过，boot/recovery 分区实测均失败）、不能塞 bootshim-*.bin（见下方警告）。**
 >
 > 前提：**bootloader 已解锁**（AVB 校验错误仅在解锁态被允许）。
 > **写入前必须备份 + 核对分区大小**。
+>
+> ⚠️ **真机实测（2026-12-13）**：raw FIT 直接 dd 进 boot 分区 → 黑屏无 USB 不开机
+> （Android 镜像格式检查失败，boot 分区即 Android 内核所在，损坏后 Android 也无法启动）。
+> 恢复：fastboot 下还原 boot 备份，或刷回原厂 boot 镜像。
 
 ### ⚠️ 为什么不能用 bootshim-*.bin 塞分区（真机崩溃实录 2026-12-13）
 
