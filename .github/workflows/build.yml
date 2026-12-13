@@ -65,6 +65,7 @@ jobs:
           bash tools/make_fit.sh \
             Build/Rk3588Pkg/${{ matrix.target }}_GCC/FV/BL33_AP_UEFI.Fv \
             Resources/rk3588s-su30pro-ssd-v11.dtb out/
+          cp out/edk2.fit out/uefi-T30Pro-${{ matrix.target }}.fit
 
       - name: Package BootShim (ABL path)
         run: |
@@ -83,7 +84,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: uefi-${{ matrix.target }}
+          name: uefi-T30Pro-${{ matrix.target }}
           path: |
             out/edk2.fit
             out/bootshim/**
@@ -95,7 +96,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-logs-${{ matrix.target }}
+          name: build-logs-T30Pro-${{ matrix.target }}
           path: |
             Build/**/*.log
           if-no-files-found: ignore

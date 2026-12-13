@@ -11,10 +11,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { device: Rk3588Pkg, builddir: Rk3588Pkg,    target: DEBUG,   dtb: rk3588s-su30pro-ssd-v11.dtb }
-          - { device: Rk3588Pkg, builddir: Rk3588Pkg,    target: RELEASE, dtb: rk3588s-su30pro-ssd-v11.dtb }
-          - { device: T20Pro,    builddir: Rk3588T20Pro, target: DEBUG,   dtb: rk3588s-ctg3-v1.dtb }
-          - { device: T20Pro,    builddir: Rk3588T20Pro, target: RELEASE, dtb: rk3588s-ctg3-v1.dtb }
+          - { device: Rk3588Pkg, builddir: Rk3588Pkg,    label: T30Pro, target: DEBUG,   dtb: rk3588s-su30pro-ssd-v11.dtb }
+          - { device: Rk3588Pkg, builddir: Rk3588Pkg,    label: T30Pro, target: RELEASE, dtb: rk3588s-su30pro-ssd-v11.dtb }
+          - { device: T20Pro,    builddir: Rk3588T20Pro, label: T20Pro, target: DEBUG,   dtb: rk3588s-ctg3-v1.dtb }
+          - { device: T20Pro,    builddir: Rk3588T20Pro, label: T20Pro, target: RELEASE, dtb: rk3588s-ctg3-v1.dtb }
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -70,6 +70,7 @@ jobs:
           bash tools/make_fit.sh \
             Build/${{ matrix.builddir }}/${{ matrix.target }}_GCC/FV/BL33_AP_UEFI.Fv \
             Resources/${{ matrix.dtb }} out/
+          cp out/edk2.fit out/uefi-${{ matrix.label }}-${{ matrix.target }}.fit
 
       - name: Package BootShim (ABL path)
         run: |
@@ -83,14 +84,14 @@ jobs:
           cp $FD out/bootshim/${{ matrix.device }}.fd
           cat BootShim.bin $FD > out/bootshim/bootshim-${{ matrix.device }}-${{ matrix.target }}.bin
           python3 tools/mkbootimg_min.py --kernel Build/${{ matrix.builddir }}/${{ matrix.target }}_GCC/FV/BL33_AP_UEFI.Fv \
-            --kernel_addr 0x400000 -o out/rec-${{ matrix.device }}-${{ matrix.target }}.img
+            --kernel_addr 0x400000 -o out/rec-${{ matrix.label }}-${{ matrix.target }}.img
           ls -la out/bootshim/
 
       - name: Upload firmware (success)
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: uefi-${{ matrix.device }}-${{ matrix.target }}
+          name: uefi-${{ matrix.label }}-${{ matrix.target }}
           path: |
             out/edk2.fit
             out/rec-*.img
@@ -103,7 +104,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-logs-${{ matrix.device }}-${{ matrix.target }}
+          name: build-logs-${{ matrix.label }}-${{ matrix.target }}
           path: |
             Build/**/*.log
           if-no-files-found: ignore

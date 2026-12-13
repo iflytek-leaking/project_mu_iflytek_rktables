@@ -1,5 +1,9 @@
 # 刷写说明（SU30 Pro / T20Pro 通用）
 
+> **设备命名对照**：`T30 Pro` = `SU30 Pro`（同一设备，讯飞学习机 T30 Pro；
+> 产物/固件内部名 Rk3588Pkg，artifact 标签 **T30Pro**）。
+> `T20Pro` = BestService CTG3.0（artifact 标签 **T20Pro**）。
+
 > 两个入口路径：**FIT**（U-Boot `boot_fit`，推荐）与 **bootshim-*.bin**（ABL/内核头路径，备用）。
 > DEBUG 版 = 全量 DEBUG 日志（USB 直播调试用）；RELEASE 版 = 正式版。
 
