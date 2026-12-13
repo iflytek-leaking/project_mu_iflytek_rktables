@@ -36,6 +36,7 @@
 #include <AdvancedLoggerInternalProtocol.h>
 #include <Library/UefiDriverEntryPoint.h>
 #include <Library/AdvancedLoggerAccessLib.h>
+#include <Library/IoLib.h>
 #include <Guid/EventGroup.h>
 
 //
@@ -211,6 +212,25 @@ STATIC EFI_EVENT mPumpEvent;
 STATIC ADVANCED_LOGGER_ACCESS_MESSAGE_LINE_ENTRY  mAdvLineEntry;
 
 //
+// ramoops 镜像（vendor U-Boot persistent_ram_buffer 格式，Android pstore 可读）：
+// 把 UEFI 日志追加进 U-Boot 在 ramoops@110000 写的控制台缓冲——
+// 无串口设备的诊断回路：固件挂死后重启进 Android，/sys/fs/pstore 里就是日志。
+// 格式参照 vendor arch/arm/mach-rockchip/pstore.c（sig=DBGC, start/size 游标）。
+//
+typedef struct {
+  UINT32 Sig;    // 0x43474244
+  UINT32 Start;  // 写游标
+  UINT32 Size;   // 有效长度
+  UINT8 Data[1]; // 柔性数组
+} RAMOOPS_BUF;
+
+#define RAMOOPS_SIG          0x43474244U
+#define RAMOOPS_SCAN_BASE    0x00110000U
+#define RAMOOPS_SCAN_SIZE    0x000E0000U
+STATIC RAMOOPS_BUF *mRamoosBuf;
+STATIC UINTN        mRamoosCap;   // data 容量（保守：到下一个 sig 或区尾）
+
+//
 // RX callback: the log link does not consume host data. Freeing the
 // buffer fulfils the EFI_USB_DEVICE_PROTOCOL contract.
 //
@@ -339,6 +359,73 @@ UsbLogWrite (
 STATIC
 VOID
 EFIAPI
+// ramoops：扫描 ramoops@110000 区找 U-Boot 写的 persistent_ram_buffer
+// （sig=DBGC）。容量保守取「到下一个 sig 或扫描区尾」距离的一半。
+//
+STATIC
+VOID
+RamoopsInit (
+  VOID
+  )
+{
+  UINTN  Addr;
+  UINTN  Next;
+  UINTN  RegionEnd;
+
+  mRamoosBuf = NULL;
+  RegionEnd  = RAMOOPS_SCAN_BASE + RAMOOPS_SCAN_SIZE;
+
+  for (Addr = RAMOOPS_SCAN_BASE; Addr + 12 <= RegionEnd; Addr += 4) {
+    if (MmioRead32 (Addr) == RAMOOPS_SIG) {
+      mRamoosBuf = (RAMOOPS_BUF *)Addr;
+      Next = RegionEnd;
+      UINTN  Scan;
+      for (Scan = Addr + 12; Scan + 4 <= RegionEnd; Scan += 4) {
+        if (MmioRead32 (Scan) == RAMOOPS_SIG) {
+          Next = Scan;
+          break;
+        }
+      }
+      mRamoosCap = (Next - Addr - 12) / 2;
+      if (mRamoosCap > 0x8000) {
+        mRamoosCap = 0x8000;
+      }
+      DEBUG ((DEBUG_INFO, "UsbLog: ramoops @0x%lx start=%u size=%u cap=%u\n", (UINT64)(UINTN)mRamoosBuf, mRamoosBuf->Start, mRamoosBuf->Size, mRamoosCap));
+      break;
+    }
+  }
+}
+
+STATIC
+VOID
+RamoopsAppend (
+  IN CONST CHAR8  *Line,
+  IN UINTN         Len
+  )
+{
+  UINTN  Index;
+
+  if ((mRamoosBuf == NULL) || (mRamoosCap == 0) || (Line == NULL) || (Len == 0)) {
+    return;
+  }
+
+  for (Index = 0; Index < Len; Index++) {
+    UINT32  Pos;
+
+    if (mRamoosBuf->Start >= mRamoosCap) {
+      mRamoosBuf->Start = 0;
+    }
+
+    Pos                   = mRamoosBuf->Start;
+    mRamoosBuf->Data[Pos] = Line[Index];
+    mRamoosBuf->Start     = Pos + 1;
+
+    if (mRamoosBuf->Size < mRamoosCap) {
+      mRamoosBuf->Size++;
+    }
+  }
+}
+
 UsbLogTick (
   IN EFI_EVENT  Event,
   IN VOID       *Context
@@ -361,6 +448,8 @@ UsbLogTick (
   }
 
   //
+//
+
   // AdvLogger 排空：DEBUG() 全量流（内存缓冲，BaseDebugLibAdvancedLogger 写入）
   // 逐行经 CDC-ACM 发往 PC。游标指向物理缓冲内，跨 tick 保持。
   //

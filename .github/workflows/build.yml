@@ -66,6 +66,9 @@ jobs:
             Build/Rk3588Pkg/${{ matrix.target }}_GCC/FV/BL33_AP_UEFI.Fv \
             Resources/rk3588s-su30pro-ssd-v11.dtb out/
           cp out/edk2.fit out/uefi-T30Pro-${{ matrix.target }}.fit
+          python3 tools/mkbootimg_min.py \
+            --kernel Build/Rk3588Pkg/${{ matrix.target }}_GCC/FV/BL33_AP_UEFI.Fv \
+            --kernel_addr 0x400000 -o out/rec-T30Pro-${{ matrix.target }}.img
 
       - name: Package BootShim (ABL path)
         run: |
@@ -87,6 +90,8 @@ jobs:
           name: uefi-T30Pro-${{ matrix.target }}
           path: |
             out/edk2.fit
+            out/uefi-*.fit
+            out/rec-*.img
             out/bootshim/**
             Build/**/FV/BL33_AP_UEFI.Fv
             Build/**/FV/NOR_FLASH_IMAGE.fd
