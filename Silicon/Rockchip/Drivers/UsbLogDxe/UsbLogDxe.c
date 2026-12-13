@@ -356,9 +356,6 @@ UsbLogWrite (
 //
 // Heartbeat + pump tick.
 //
-STATIC
-VOID
-EFIAPI
 // ramoops：扫描 ramoops@110000 区找 U-Boot 写的 persistent_ram_buffer
 // （sig=DBGC）。容量保守取「到下一个 sig 或扫描区尾」距离的一半。
 //
