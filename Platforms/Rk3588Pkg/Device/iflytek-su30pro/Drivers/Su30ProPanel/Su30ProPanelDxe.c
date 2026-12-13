@@ -86,7 +86,17 @@ Su30ProPanelPrepare (
   IN ROCKCHIP_DSI_PANEL_PROTOCOL  *This
   )
 {
-  /* 1. VSP / VSN 轨 */
+  //
+  // 时序严格对照 vendor rockchip_panel.c:307-390（CONFIG_LCM_NT36532E_SU30PRO
+  // 分支，真机充电动画验证过的形状）：EN 最先 → 电源轨 → prepare-delay →
+  // 复位断言 10ms → 释放 → reset-delay → init-delay。单脉冲（无双脉冲）。
+  //
+  /* 1. 面板 enable（vendor：EN 最先，硬编码 5ms） */
+  GpioPinSetDirection (PANEL_EN_BANK, PANEL_EN_PIN, GPIO_PIN_OUTPUT);
+  GpioPinWrite (PANEL_EN_BANK, PANEL_EN_PIN, TRUE);
+  MicroSecondDelay (5000);
+
+  /* 2. VSP / VSN 轨（本板 GPIO 控制的轨；vendor 该板无 regulator 步骤） */
   GpioPinSetDirection (PANEL_VSP_EN_BANK, PANEL_VSP_EN_PIN, GPIO_PIN_OUTPUT);
   GpioPinWrite (PANEL_VSP_EN_BANK, PANEL_VSP_EN_PIN, TRUE);
   MicroSecondDelay (PANEL_RAIL_DELAY_US);
@@ -95,26 +105,18 @@ Su30ProPanelPrepare (
   GpioPinWrite (PANEL_VSN_EN_BANK, PANEL_VSN_EN_PIN, TRUE);
   MicroSecondDelay (PANEL_RAIL_DELAY_US);
 
-  /* 2. 等稳压器稳定 */
-  MicroSecondDelay (PANEL_REG_DELAY_US);
+  /* 3. prepare-delay 10ms（DTS prepare-delay-ms） */
+  MicroSecondDelay (10000);
 
-  /* 3. 面板 enable（原厂不驱动，UEFI 补） */
-  GpioPinSetDirection (PANEL_EN_BANK, PANEL_EN_PIN, GPIO_PIN_OUTPUT);
-  GpioPinWrite (PANEL_EN_BANK, PANEL_EN_PIN, TRUE);
-
-  /* 4. 复位序列（原厂 1→0→1→0） */
+  /* 4. 复位：断言 10ms（vendor 硬编码）→ 释放；单脉冲 */
   GpioPinSetDirection (PANEL_RST_BANK, PANEL_RST_PIN, GPIO_PIN_OUTPUT);
 
   PanelResetWrite (TRUE);
+  MicroSecondDelay (10000);
+
+  PanelResetWrite (FALSE);
   MicroSecondDelay (PANEL_RST_DELAY_US);
 
-  PanelResetWrite (FALSE);
-  MicroSecondDelay (PANEL_RST_PULSE_US);
-
-  PanelResetWrite (TRUE);
-  MicroSecondDelay (PANEL_RST_PULSE_US);
-
-  PanelResetWrite (FALSE);
   MicroSecondDelay (PANEL_INIT_DELAY_US);
 
   DEBUG ((
