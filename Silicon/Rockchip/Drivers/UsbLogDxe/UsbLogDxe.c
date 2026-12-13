@@ -426,6 +426,8 @@ RamoopsAppend (
   }
 }
 
+STATIC
+VOID
 UsbLogTick (
   IN EFI_EVENT  Event,
   IN VOID       *Context
