@@ -2,6 +2,10 @@ _Head:
   adr   x1, _Payload    /* Set _Entry address */
   b     _Start          /* Jump to the real code */
 
+#ifndef TRAMP_BASE
+#define TRAMP_BASE 0x10000000   /* 蹦床暂存址：256MB，远离加载/写区间 */
+#endif
+
 #if REQUIRES_KERNEL_HEADER == 1
 _StackBase:
   .quad FD_BASE         /* Text Offset */
@@ -34,8 +38,8 @@ _Start:
   //
   adr   x7, _CopyLoop
   mov   w0, #24            /* 6 words: ldp/stp/subs/b.ne + br x5 + pad */
-  ldr   x8, =FD_BASE
-  add   x8, x8, x6         /* x8 = FD_BASE + FD_SIZE（拷贝区间之外） */
+  ldr   x8, =TRAMP_BASE    /* 固定远端暂存址：0x10000000（256MB，远离任何
+                              加载地址与 0x400000 写区间——零重叠余量风险） */
 _TrampCopy:
   ldr   w2, [x7], #4
   str   w2, [x8], #4
