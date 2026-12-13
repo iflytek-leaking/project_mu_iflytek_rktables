@@ -102,7 +102,10 @@ ArmPlatformGetVirtualMemoryMap (
   VirtualMemoryInfo[Index++].Name        = L"AdvLogger Buffer";
 
   // Base System RAM (< OP-TEE)
-  VirtualMemoryTable[Index].PhysicalBase = VariablesBase + VariablesSize + 0x00400000;
+  // 起点 = AdvLogger 缓冲区尾（0xA00000+4MB=0xE00000）——不能按
+  // VariablesBase+VariablesSize 推导：T20Pro 的 VarSize=0x30000 会使
+  // System RAM 撞进 AdvLogger 保留区（盲区审计 bs3 发现的 BASIC/RESERVED 重叠）
+  VirtualMemoryTable[Index].PhysicalBase = 0x00E00000;
   VirtualMemoryTable[Index].VirtualBase  = VirtualMemoryTable[Index].PhysicalBase;
   VirtualMemoryTable[Index].Length       = MIN (mSystemMemorySize, 0x08400000 - VirtualMemoryTable[Index].PhysicalBase);
   VirtualMemoryTable[Index].Attributes   = ARM_MEMORY_REGION_ATTRIBUTE_WRITE_BACK;
