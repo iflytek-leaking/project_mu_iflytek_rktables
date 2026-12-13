@@ -31,6 +31,7 @@
   BaseLib
   BaseMemoryLib
   DebugLib
+  IoLib
   MemoryAllocationLib
   AdvancedLoggerAccessLib
   PrintLib
