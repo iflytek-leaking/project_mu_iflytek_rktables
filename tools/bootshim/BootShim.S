@@ -45,6 +45,23 @@ _TrampCopy:
   str   w2, [x8], #4
   subs  w0, w0, #4
   b.ne  _TrampCopy
+
+  //
+  // 残留擦除：[FD_BASE+FD_SIZE+24, src_end) —— 蹦床之后的旧 FD 尾复本。
+  // 顺手清零防后续误读；护栏：仅 shim 位于擦除区下方（近加载）时执行，
+  // 高加载（shim 落在擦除区间内）跳过防自擦。8B 对齐零写。
+  //
+  add   x9, x5, x6         /* 擦除起点 = dst_end + 蹦床 24B */
+  add   x9, x9, #24
+  add   x10, x4, x6       /* src_end */
+  cmp   x4, x9
+  b.hs  _SkipErase
+_EraseLoop:
+  cmp   x9, x10
+  b.hs  _SkipErase
+  str   xzr, [x9], #8
+  b     _EraseLoop
+_SkipErase:
   br    x8                 /* 进入蹦床 */
 
 _CopyLoop:                 /* 蹦床体（在 FD 尾外执行） */
