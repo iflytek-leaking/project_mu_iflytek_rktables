@@ -18,17 +18,19 @@ fastboot boot uefi-<设备>-<目标>.fit
 - 每次进 UEFI 都需要重新执行（调试/体验首选）。
 - USB Type-C 同时作为日志口：PC 上 `minicom /dev/ttyACM0` 可看全量 DEBUG。
 
-## 方式 B：塞 recovery / boot 分区（按键可重复进入）
+## 方式 B：塞 boot 分区（主路线，按键/开机自动进 UEFI）
 
-> **必须用 `rec-*.img`（Android boot image v2 包裹的裸 FV，kernel_addr=0x400000）。
-> 不能塞 raw FIT（格式不过，boot/recovery 分区实测均失败）、不能塞 bootshim-*.bin（见下方警告）。**
+> **用 `bootshim-part-*.img`**（Android boot image v2：ARM64 头 + 蹦床 shim + FV + NV，
+> kernel_addr=0x400000 = kernel_addr_r = 零重定位，FV 原位运行）。
 >
-> 前提：**bootloader 已解锁**（AVB 校验错误仅在解锁态被允许）。
-> **写入前必须备份 + 核对分区大小**。
+> 蹦床 shim 经两轮真机崩溃归因后重生：
+> v1 崩于 Android 重定位后自拷贝自覆盖 → 蹦床把拷贝循环移出重叠区修复 ✓
+> 文字池落位 .ltorg 修复 ✓ 残留擦除 ✓（详见 git log bootshim 系列）
 >
-> ⚠️ **真机实测（2026-12-13）**：raw FIT 直接 dd 进 boot 分区 → 黑屏无 USB 不开机
-> （Android 镜像格式检查失败，boot 分区即 Android 内核所在，损坏后 Android 也无法启动）。
-> 恢复：fastboot 下还原 boot 备份，或刷回原厂 boot 镜像。
+> ~~rec-*.img~~（已归档：与 bootshim-part 等价但无 NV 预置）、
+> ~~raw FIT 塞分区~~（归档：FDT blob 当代码崩，实测 2026-12-13）。
+>
+> 前提：**bootloader 已解锁**。**写入前必须备份 + 核对分区大小**。
 
 ### ⚠️ 为什么不能用 bootshim-*.bin 塞分区（真机崩溃实录 2026-12-13）
 
